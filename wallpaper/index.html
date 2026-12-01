@@ -813,7 +813,7 @@ function geometry() {
     center: size * (phone ? 0.68 : 0.7), side: size * (phone ? 0.2 : 0.24),
     depth: size * (phone ? 0.8 : 0.9), angle: phone ? 70 : 64, drag: Math.max(40, size * (phone ? 0.22 : 0.28)),
   });
-  G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 3, 4, 16);
+  G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 6, 6, 22); // includes a few off-screen covers, pre-decoded
   G.backW = short ? Math.round(Math.min(W - 140, Math.max(size * 3, 520), 820)) : Math.round(Math.min(W - 24, Math.max(size * 1.6, 460), 640));
   G.backH = Math.round(Math.min(clamp(2 * Math.min(cy - topY - 6, botY - 2 - cy), size * 1.1, size * 2.4), G.backW * 0.72));
   const s = app.style;
@@ -829,7 +829,7 @@ function geometry() {
 function frame(now) {
   let dt = Math.min(0.064, (now - lastT) / 1000);
   lastT = now;
-  const k = drag && drag.moved ? 900 : 150, c = 2 * Math.sqrt(k);
+  const k = drag && drag.moved ? 900 : 150 + Math.min(Math.abs(target - pos), 8) * 45, c = 2 * Math.sqrt(k);
   const kf = 90, cf = 2 * Math.sqrt(kf);
   while (dt > 0) {
     const s = Math.min(dt, 1 / 240);
@@ -880,8 +880,11 @@ function layout() {
     const z = -Math.min(ad, 1) * G.depth - Math.max(0, ad - 1) * G.size * 0.04;
     const scale = 1 + (1 - Math.min(ad, 1)) * 0.04 * (1 - flip);
     card.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(-t * G.angle).toFixed(3)}deg) scale(${scale.toFixed(4)})`;
-    card.style.zIndex = String(10000 - Math.round(ad * 100));
-    card.style.setProperty("--shade", Math.min(0.66, ad <= 1 ? ad * 0.4 : 0.4 + (ad - 1) * 0.05).toFixed(3));
+    const zi = 10000 - Math.round(ad * 4); // coarse is enough: nearer covers just need to sit on top
+    if (card._z !== zi) { card._z = zi; card.style.zIndex = String(zi); } // stacking: only when it changes
+    // Shading repaints the cover (and its reflection), so only update it in small visible steps.
+    const sh = Math.round(Math.min(0.66, ad <= 1 ? ad * 0.4 : 0.4 + (ad - 1) * 0.05) * 40) / 40;
+    if (card._sh !== sh) { card._sh = sh; card.style.setProperty("--shade", String(sh)); }
     if (i === flipIdx) card.firstChild.style.transform = `rotateY(${(flip * 180).toFixed(2)}deg)`;
   }
   ui.info.style.opacity = String(clamp(1 - flip * 1.6, 0, 1));
