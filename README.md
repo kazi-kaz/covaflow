@@ -47,3 +47,27 @@ How it behaves as a wallpaper:
 - Settings: start view (Queue / Albums / Playlists), hide the tabs and player bar for a clean look, reflections on/off, and a top offset to clear a bar at the top of the screen
 
 After changing `index.html`, run `python3 tools/build-wallpaper.py` to refresh `wallpaper/`.
+
+## Spotify desktop (Spicetify)
+
+Coverflow also runs right inside the Spotify desktop app, with no developer account or Client ID needed. It installs as a Spicetify extension and works alongside whatever theme you already use.
+
+**Before you start:** install Spotify from spotify.com/download (the Microsoft Store version can't be modded), then open it once and log in.
+
+**Windows:** open PowerShell normally (not as administrator) and paste:
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/kazi-kaz/covaflow/main/spicetify/install.ps1 | iex
+```
+
+**macOS / Linux:** open a terminal and paste:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kazi-kaz/covaflow/main/spicetify/install.sh | sh
+```
+
+If Spicetify isn't installed yet, the script offers to install it first. Spotify restarts when it's done. Open Coverflow with the cover-flow button in the top bar or **Ctrl+Shift+F**. Run the same command again to update. After a Spotify update, if Coverflow disappears, run `spicetify backup apply`.
+
+**Uninstall:** Windows: `$env:LCF_UNINSTALL=1; iwr -useb https://raw.githubusercontent.com/kazi-kaz/covaflow/main/spicetify/install.ps1 | iex` · macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/kazi-kaz/covaflow/main/spicetify/install.sh | sh -s -- --uninstall`
+
+**Keys:** ← → browse · ↑ ↓ browse (or pick a song when flipped) · Page Up/Down jump 10 · Home/End · type to jump to a title · Enter flip / play · Space play-pause · F11 full screen · Esc back / close · right-click a song for its album
