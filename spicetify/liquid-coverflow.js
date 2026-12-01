@@ -425,8 +425,26 @@
   const sortLabel = () =>
     ({ recent: "Recent", name: "Title", artist: settings.source === "playlists" ? "Owner" : "Artist" }[settings.sort]);
 
+  // Queue "Order: Artist": each side of now playing groups the same artist's songs together. The
+  // artist nearest to now playing comes first, and songs keep their playback order within a group.
+  const artistKey = (x) => keyOf(String(x.sub || "").split(",")[0]) || "\uffff";
+  function groupSide(items) {
+    const groups = new Map();
+    for (const x of items) {
+      const k = artistKey(x);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(x);
+    }
+    return [...groups.values()].flat();
+  }
+  function groupByArtist(items) {
+    const at = items.findIndex((x) => x.offset === 0);
+    if (at < 0) return groupSide(items);
+    const left = groupSide(items.slice(0, at).reverse()).reverse();
+    return [...left, items[at], ...groupSide(items.slice(at + 1))];
+  }
   function sorted(list) {
-    if (settings.source === "queue") return list.slice();
+    if (settings.source === "queue") return settings.queueOrder === "artist" ? groupByArtist(list) : list.slice();
     const a = list.slice();
     if (settings.sort === "name") a.sort((x, y) => x.kName.localeCompare(y.kName));
     else if (settings.sort === "artist")
@@ -656,6 +674,8 @@
         <div class="lcf-top-extra">
           <span class="lcf-sep lcf-sort-only"></span>
           <button class="lcf-text-btn lcf-sort-only" data-act="sort" title="Change sort">Sort <b></b></button>
+          <span class="lcf-sep lcf-q-only"></span>
+          <button class="lcf-text-btn lcf-q-only" data-act="qorder" title="Group songs by the same artist">Order <b></b></button>
           <span class="lcf-sep"></span>
           <button class="lcf-ib" data-act="ambient" title="Minimal mode when idle">${svg(ICON.moon, 15)}</button>
           <button class="lcf-ib" data-act="fullscreen" title="Full screen (F11)">${svg(ICON.expand, 15)}</button>
@@ -701,7 +721,7 @@
     bgFront = bgA;
     ui = {
       info: q(".lcf-info"), title: q(".lcf-title"), sub: q(".lcf-sub"), count: q(".lcf-count"),
-      play: q('[data-act="play"]'), openLabel: q(".lcf-open-label"), sort: q('[data-act="sort"] b'),
+      play: q('[data-act="play"]'), openLabel: q(".lcf-open-label"), sort: q('[data-act="sort"] b'), qorder: q('[data-act="qorder"] b'),
       tabs: q(".lcf-tabs"), tabLine: q(".lcf-tab-line"),
       mpArt: q(".lcf-mp-art"), mpTitle: q(".lcf-mp-title"), mpArtist: q(".lcf-mp-artist"),
       mpToggle: q('[data-act="toggle"]'), mpBar: q(".lcf-mp-bar"), mpFill: q(".lcf-mp-fill"),
@@ -733,6 +753,7 @@
       ab.title = settings.ambient ? `Minimal mode after ${settings.ambient} s idle (click to change)` : "Minimal mode off (click to turn on)";
     }
     ui.sort.textContent = sortLabel();
+    ui.qorder.textContent = settings.queueOrder === "artist" ? "Artist" : "Playback";
     ui.openLabel.textContent = settings.source === "queue" ? "Album" : "Open";
     ui.tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.src === settings.source));
     requestAnimationFrame(moveTabLine);
@@ -1418,6 +1439,8 @@
     let fresh;
     try { fresh = await loadQueue(); } catch (e) { return; }
     if (token !== loadToken || settings.source !== "queue") return;
+    raw = fresh;
+    fresh = sorted(fresh);
     const curIdx = Math.max(0, fresh.findIndex((x) => x.offset === 0));
     const keyMatch = (x) => before && (before.uid ? x.uid === before.uid : x.uri === before.uri);
     let j = -1;
@@ -1428,7 +1451,6 @@
         if (j < 0) j = fresh.findIndex((x) => x.uri === before.uri && Math.sign(x.offset) === Math.sign(before.offset));
       }
     }
-    raw = fresh;
     reuseCards(fresh, j >= 0 ? j - Math.round(target) : 0); // keep the covers that are still there: no flash, no reload
     list = fresh.slice();
     centerIdx = -1;
@@ -1453,10 +1475,11 @@
   }
 
   function resort() {
-    const cur = list[Math.round(target)]?.uri;
+    const curIt = list[Math.round(target)], cur = curIt?.uri;
     list = sorted(raw);
     resetCards();
-    const idx = Math.max(0, list.findIndex((x) => x.uri === cur));
+    let idx = list.indexOf(curIt);
+    if (idx < 0) idx = Math.max(0, list.findIndex((x) => x.uri === cur));
     pos = target = idx;
     vel = 0;
     layout();
@@ -1531,6 +1554,13 @@
       case "next": S.Player.next(); break;
       case "toggle": S.Player.togglePlay(); break;
       case "like": toggleLike(); break;
+      case "qorder":
+        settings.queueOrder = settings.queueOrder === "artist" ? "playback" : "artist";
+        saveSettings();
+        syncChrome();
+        resort();
+        notify(settings.queueOrder === "artist" ? "Grouped by artist (play order is unchanged)" : "Showing playback order");
+        break;
       case "sort":
         settings.sort = SORT_ORDER[(SORT_ORDER.indexOf(settings.sort) + 1) % SORT_ORDER.length];
         saveSettings();
@@ -2104,7 +2134,7 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-tab-line{position:absolute;bottom:3px;left:0;width:0;height:1px;background:#fff;
   transition:left .45s ${EASE},width .45s ${EASE}}
 .lcf-sep{width:1px;height:12px;background:rgba(255,255,255,.16)}
-#lcf-root.lcf-q .lcf-sort-only,#lcf-root.lcf-q .lcf-coll-only{display:none}
+#lcf-root.lcf-q .lcf-sort-only,#lcf-root.lcf-q .lcf-coll-only,#lcf-root:not(.lcf-q) .lcf-q-only{display:none}
 .lcf-text-btn{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.16em;
   text-transform:uppercase;color:var(--lcf-dim);transition:color .2s}
 .lcf-text-btn b{font-weight:600;color:#fff;margin-left:2px}
