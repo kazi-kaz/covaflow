@@ -70,4 +70,4 @@ If Spicetify isn't installed yet, the script offers to install it first. Spotify
 
 **Uninstall:** Windows: `$env:LCF_UNINSTALL=1; iwr -useb https://raw.githubusercontent.com/kazi-kaz/covaflow/main/spicetify/install.ps1 | iex` · macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/kazi-kaz/covaflow/main/spicetify/install.sh | sh -s -- --uninstall`
 
-**Keys:** ← → browse · ↑ ↓ browse (or pick a song when flipped) · Page Up/Down jump 10 · Home/End · type to jump to a title · Enter flip / play · double-click a Queue cover to queue that song · Order button (Queue): group songs by artist · Space play-pause · F11 full screen · Esc back / close · right-click a song for its album
+**Keys:** ← → browse · ↑ ↓ browse (or pick a song when flipped) · Page Up/Down jump 10 · Home/End · type to jump to a title · Enter flip / play · double-click a Queue cover to queue that song · Order button (Queue): group songs by artist, then Play this order to make Spotify play them that way · Space play-pause · F11 full screen · Esc back / close · right-click a song for its album

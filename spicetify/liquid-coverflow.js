@@ -297,12 +297,16 @@
     }
     // Spotify only remembers ~20 previous songs. When the album/playlist can be read (any playlist,
     // including radios, from inside the desktop app), show everything before this song in its order.
-    // Spotify only hands over its first ~80 upcoming songs: carry on with the rest of the playlist.
+    // Spotify only hands over its first ~80 upcoming songs: carry on with the rest of the playlist
+    // (or of the artist-grouped order, if that's what's playing).
+    const custom = c ? customActive(c, next) : false;
     if (c) {
-      const later = await contextAfter(c, cur, next);
+      const later = custom ? customAfter(next) : await contextAfter(c, cur, next);
       later.forEach((x) => { x.offset = ++n; out.push(x); });
     }
-    const earlier = c ? await contextBefore(c, cur, prev) : [];
+    // While the grouped order plays, the playlist's own order no longer applies: the left side
+    // shows what actually played.
+    const earlier = c && !custom ? await contextBefore(c, cur, prev) : [];
     if (earlier.length) out.splice(0, out.findIndex((x) => x.offset >= 0), ...earlier);
     out.forEach((x, i) => (x.order = i));
     return out;
@@ -369,6 +373,74 @@
       albumName: t.albumName || "", year: "",
     }));
   }
+  /* ---------- playing the queue in the grouped (artist) order ---------- */
+  // Like Spicetify's Shuffle+: hand Spotify a new list of upcoming songs, ending in a marker so it
+  // doesn't append the rest of the playlist. The song that's playing carries on.
+  const DELIM = "spotify:delimiter";
+  let customOrder = null; // { ctx, list: [items], at: Map(uri -> index) }
+  const uriOf = (t) => t?.contextTrack?.uri || t?.uri || "";
+  function setUpcoming(uris) {
+    const q = S.Platform?.PlayerAPI?._queue;
+    const client = q?._client, state = q?._queue;
+    if (!client?.setQueue || !state) throw new Error("This Spotify version doesn't allow changing the queue order");
+    const nextTracks = [...uris, DELIM].map((uri) => ({
+      contextTrack: { uri, uid: "", metadata: { is_queued: "false" } },
+      removed: [], blocked: [], provider: "context",
+    }));
+    return client.setQueue({ nextTracks, prevTracks: state.prevTracks, queueRevision: state.queueRevision });
+  }
+  async function playInThisOrder() {
+    const at = list.findIndex((x) => x.offset === 0);
+    const upcoming = list.slice(at + 1).filter((x) => x.offset > 0 && /^spotify:(track|episode|local):/.test(x.uri));
+    if (at < 0 || !upcoming.length) { notify("Nothing coming up to reorder"); return; }
+    try {
+      await setUpcoming(upcoming.map((x) => x.uri));
+    } catch (e) {
+      console.error("[Liquid Coverflow] reorder", e);
+      notify(e?.message || "Couldn't change the play order", true);
+      return;
+    }
+    const items = [list[at], ...upcoming].map((x) => withKeys({
+      uri: x.uri, uid: "", name: x.name, sub: x.sub, img: x.img, album: x.album, albumName: x.albumName, year: "",
+    }));
+    customOrder = { ctx: S.Player.data?.context?.uri || "", list: items, at: new Map(items.map((x, i) => [x.uri, i])) };
+    settings.queueOrder = "playback"; // what plays now matches what's shown
+    saveSettings();
+    syncChrome();
+    notify(`Playing ${upcoming.length} songs grouped by artist`);
+    followUntil = Date.now() + 4000;
+    scheduleQueueRefresh(400);
+  }
+  // Is the grouped order still what's playing? (Spotify's upcoming songs still follow it.)
+  function customActive(c, next) {
+    if (!customOrder) return false;
+    if ((S.Player.data?.context?.uri || "") !== customOrder.ctx) { customOrder = null; return false; }
+    if (next.some((t) => uriOf(t) === DELIM)) return true;
+    const p = customOrder.at.get(c.uri);
+    if (p === undefined) { customOrder = null; return false; }
+    const ahead = next.filter((t) => providerOf(t) !== "queue").slice(0, 3).map(uriOf);
+    const ok = ahead.every((u, i) => customOrder.list[p + 1 + i]?.uri === u);
+    if (!ok) customOrder = null;
+    return ok;
+  }
+  // Past Spotify's ~80-song window, continue from the grouped list.
+  function customAfter(next) {
+    const shown = next.map(uriOf).filter((u) => u && u !== DELIM);
+    if (next.some((t) => uriOf(t) === DELIM)) return [];
+    const k = customOrder.at.get(shown[shown.length - 1]);
+    if (k === undefined) return [];
+    return customOrder.list.slice(k + 1).map((x, i) => ({ ...x, later: true, customAt: k + 1 + i }));
+  }
+  // Clicking one of those: restart the grouped order from that song.
+  async function playCustomFrom(idx) {
+    try {
+      await setUpcoming(customOrder.list.slice(idx).map((x) => x.uri));
+      S.Player.next();
+    } catch (e) {
+      notify("Couldn't jump there", true);
+    }
+  }
+
   async function contextBefore(c, cur, prev) {
     const d = S.Player.data || {};
     const ctx = d.context?.uri || d.context_uri || "";
@@ -583,6 +655,7 @@
   }
 
   async function playContext(uri, { shuffle = null, skipTo = null } = {}) {
+    customOrder = null; // starting something else ends the grouped order
     try {
       if (shuffle !== null) {
         try { S.Player.setShuffle(shuffle); } catch { /* ignore */ }
@@ -606,6 +679,10 @@
   async function skipToQueueItem(it) {
     followUntil = Date.now() + 8000;
     if (it.offset === 0) { S.Player.togglePlay(); return; }
+    if (customOrder && it.offset > 0 && !it.queued) {
+      const idx = it.customAt ?? customOrder.at.get(it.uri);
+      if (idx !== undefined) return playCustomFrom(idx);
+    }
     if (it.ctx && (it.offset < 0 || it.later)) {
       const skipTo = { uri: it.uri, index: it.index };
       if (it.uid) skipTo.uid = it.uid;
@@ -676,6 +753,7 @@
           <button class="lcf-text-btn lcf-sort-only" data-act="sort" title="Change sort">Sort <b></b></button>
           <span class="lcf-sep lcf-q-only"></span>
           <button class="lcf-text-btn lcf-q-only" data-act="qorder" title="Group songs by the same artist">Order <b></b></button>
+          <button class="lcf-text-btn lcf-q-only lcf-grouped-only" data-act="playorder" title="Make Spotify play the upcoming songs in this grouped order">${svg(ICON.play, 10)}<span>Play this order</span></button>
           <span class="lcf-sep"></span>
           <button class="lcf-ib" data-act="ambient" title="Minimal mode when idle">${svg(ICON.moon, 15)}</button>
           <button class="lcf-ib" data-act="fullscreen" title="Full screen (F11)">${svg(ICON.expand, 15)}</button>
@@ -754,6 +832,7 @@
     }
     ui.sort.textContent = sortLabel();
     ui.qorder.textContent = settings.queueOrder === "artist" ? "Artist" : "Playback";
+    root.classList.toggle("lcf-grouped", settings.queueOrder === "artist");
     ui.openLabel.textContent = settings.source === "queue" ? "Album" : "Open";
     ui.tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.src === settings.source));
     requestAnimationFrame(moveTabLine);
@@ -1554,6 +1633,7 @@
       case "next": S.Player.next(); break;
       case "toggle": S.Player.togglePlay(); break;
       case "like": toggleLike(); break;
+      case "playorder": playInThisOrder(); break;
       case "qorder":
         settings.queueOrder = settings.queueOrder === "artist" ? "playback" : "artist";
         saveSettings();
@@ -2134,7 +2214,7 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-tab-line{position:absolute;bottom:3px;left:0;width:0;height:1px;background:#fff;
   transition:left .45s ${EASE},width .45s ${EASE}}
 .lcf-sep{width:1px;height:12px;background:rgba(255,255,255,.16)}
-#lcf-root.lcf-q .lcf-sort-only,#lcf-root.lcf-q .lcf-coll-only,#lcf-root:not(.lcf-q) .lcf-q-only{display:none}
+#lcf-root.lcf-q .lcf-sort-only,#lcf-root.lcf-q .lcf-coll-only,#lcf-root:not(.lcf-q) .lcf-q-only,#lcf-root:not(.lcf-grouped) .lcf-grouped-only{display:none}
 .lcf-text-btn{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.16em;
   text-transform:uppercase;color:var(--lcf-dim);transition:color .2s}
 .lcf-text-btn b{font-weight:600;color:#fff;margin-left:2px}
