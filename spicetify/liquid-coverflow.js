@@ -53,6 +53,8 @@
     `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true">${p}</svg>`;
   const LINE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
   const ICON = {
+    heart: `<path ${'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"'} d="M12 20.2s-7.7-4.6-7.7-10.3A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.7 2.6c0 5.7-7.7 10.3-7.7 10.3z"/>`,
+    heartOn: '<path d="M12 20.2s-7.7-4.6-7.7-10.3A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.7 2.6c0 5.7-7.7 10.3-7.7 10.3z"/>',
     flow: '<path d="M1.5 7.2 6.6 8.8v6.4l-5.1 1.6zM22.5 7.2l-5.1 1.6v6.4l5.1 1.6z" opacity=".55"/><rect x="7.8" y="4.6" width="8.4" height="14.8" rx="1.4"/>',
     play: '<path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.4-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z"/>',
     pause: '<rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/>',
@@ -641,6 +643,7 @@
         <div class="lcf-mp-left">
           <img class="lcf-mp-art" alt="" draggable="false">
           <div class="lcf-mp-text"><div class="lcf-mp-title"></div><div class="lcf-mp-artist"></div></div>
+          <button class="lcf-ib lcf-mp-like" data-act="like" title="Save to Liked Songs"></button>
         </div>
         <div class="lcf-mp-ctrl">
           <button class="lcf-ib" data-act="prev" title="Previous">${svg(ICON.prev, 16)}</button>
@@ -666,7 +669,7 @@
       tabs: q(".lcf-tabs"), tabLine: q(".lcf-tab-line"),
       mpArt: q(".lcf-mp-art"), mpTitle: q(".lcf-mp-title"), mpArtist: q(".lcf-mp-artist"),
       mpToggle: q('[data-act="toggle"]'), mpBar: q(".lcf-mp-bar"), mpFill: q(".lcf-mp-fill"),
-      mpTime: q(".lcf-mp-time"), mpDur: q(".lcf-mp-dur"),
+      mpTime: q(".lcf-mp-time"), mpDur: q(".lcf-mp-dur"), mpLike: q(".lcf-mp-like"),
     };
 
     root.addEventListener("click", onClick);
@@ -1491,6 +1494,7 @@
       case "prev": S.Player.back(); break;
       case "next": S.Player.next(); break;
       case "toggle": S.Player.togglePlay(); break;
+      case "like": toggleLike(); break;
       case "sort":
         settings.sort = SORT_ORDER[(SORT_ORDER.indexOf(settings.sort) + 1) % SORT_ORDER.length];
         saveSettings();
@@ -1676,6 +1680,52 @@
     updatePlayButton();
     markPlayingRow();
     updateProgress();
+    refreshLike();
+  }
+
+  /* ---------- Liked Songs heart ---------- */
+  let likeUri = "", liked = false, likeToken = 0;
+  const likeable = (uri) => /^spotify:(track|episode):/.test(uri || "");
+  function drawLike() {
+    const b = ui.mpLike;
+    if (!b) return;
+    b.style.display = likeable(likeUri) ? "" : "none";
+    b.classList.toggle("lcf-on", liked);
+    b.innerHTML = svg(liked ? ICON.heartOn : ICON.heart, 17);
+    b.title = liked ? "Remove from Liked Songs" : "Save to Liked Songs";
+  }
+  async function isLiked(uri) {
+    const api = S.Platform?.LibraryAPI;
+    try {
+      if (api?.contains) { const r = await api.contains(uri); return Array.isArray(r) ? !!r[0] : !!r; }
+    } catch { /* fall back */ }
+    try { return !!S.Player.getHeart?.(); } catch { return false; }
+  }
+  async function refreshLike() {
+    const uri = nowPlaying().uri;
+    const token = ++likeToken;
+    if (uri !== likeUri) { likeUri = uri; liked = false; drawLike(); }
+    if (!likeable(uri)) return;
+    const v = await isLiked(uri);
+    if (token === likeToken && uri === likeUri) { liked = v; drawLike(); }
+  }
+  async function toggleLike() {
+    const uri = likeUri;
+    if (!likeable(uri)) return;
+    const want = !liked;
+    liked = want; // show it right away
+    drawLike();
+    ++likeToken;
+    try {
+      const api = S.Platform?.LibraryAPI;
+      if (api?.add && api?.remove) await (want ? api.add({ uris: [uri] }) : api.remove({ uris: [uri] }));
+      else S.Player.toggleHeart();
+      notify(want ? "Added to Liked Songs" : "Removed from Liked Songs");
+    } catch (e) {
+      console.error("[Liquid Coverflow] like", e);
+      if (uri === likeUri) { liked = !want; drawLike(); }
+      notify("Couldn't update Liked Songs", true);
+    }
   }
   function updatePlayButton() {
     const it = list[centerIdx];
@@ -2057,6 +2107,8 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-mp-left{display:flex;align-items:center;gap:12px;min-width:0}
 .lcf-mp-art{flex:none;width:40px;height:40px;border-radius:2px;object-fit:cover;background:rgba(255,255,255,.06)}
 .lcf-mp-text{min-width:0}
+.lcf-mp-like{flex:none;width:32px;height:32px;margin-left:-2px}
+.lcf-mp-like.lcf-on{color:#fff}
 .lcf-mp-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcf-mp-artist{margin-top:2px;font-size:12px;color:var(--lcf-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcf-mp-ctrl{display:flex;align-items:center;gap:14px}
