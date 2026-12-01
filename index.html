@@ -58,6 +58,10 @@ svg{display:block}
 .paused .badge i,.row-paused .row-eq b{animation-play-state:paused}
 @keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 
+/* songs added to the queue drop in */
+@keyframes enter{0%{transform:translateY(-60%) scale(.82);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}
+.card.enter>.flip{animation:enter .75s cubic-bezier(.2,.9,.3,1.12) both}
+
 /* back of the cover */
 .back{position:absolute;left:50%;top:50%;width:var(--back-w);height:var(--back-h);
   margin:calc(var(--back-h) / -2) 0 0 calc(var(--back-w) / -2);transform:rotateY(180deg);
@@ -837,11 +841,21 @@ function frame(now) {
   }
   if (!drag && Math.abs(target - pos) < 4e-4 && Math.abs(vel) < 4e-3) { pos = target; vel = 0; }
   if (Math.abs(flipTarget - flip) < 1e-3 && Math.abs(flipVel) < 1e-2) { flip = flipTarget; flipVel = 0; }
+  let sliding = false;
+  const ease = 1 - Math.exp(-((now - lastSlideT) / 1000 || 0.016) * 7);
+  lastSlideT = now;
+  for (const card of cards.values()) {
+    if (!card._from) continue;
+    card._from *= 1 - ease;
+    if (Math.abs(card._from) < 0.002) card._from = 0;
+    else sliding = true;
+  }
   layout();
   if (flip === 0 && flipTarget === 0 && flipIdx >= 0) clearFlip();
-  raf = pos !== target || vel !== 0 || flip !== flipTarget || flipVel !== 0 || drag ? requestAnimationFrame(frame) : 0;
+  raf = pos !== target || vel !== 0 || flip !== flipTarget || flipVel !== 0 || sliding || drag ? requestAnimationFrame(frame) : 0;
 }
-function kick() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
+let lastSlideT = 0;
+function kick() { if (!raf) { lastT = lastSlideT = performance.now(); raf = requestAnimationFrame(frame); } }
 function go(i) {
   if (!list.length) return;
   const t = clamp(Math.round(i), 0, list.length - 1);
@@ -860,7 +874,7 @@ function layout() {
   for (let i = lo; i <= hi; i++) {
     let card = cards.get(i);
     if (!card) { card = makeCard(i); cards.set(i, card); stage.appendChild(card); }
-    const d = i - pos, ad = Math.abs(d), t = clamp(d, -1, 1);
+    const d = i + (card._from || 0) - pos, ad = Math.abs(d), t = clamp(d, -1, 1);
     let x = ad <= 1 ? d * G.center : Math.sign(d) * (G.center + (ad - 1) * G.side);
     if (i !== flipIdx) x += t * spread;
     const z = -Math.min(ad, 1) * G.depth - Math.max(0, ad - 1) * G.size * 0.04;
@@ -892,6 +906,11 @@ function makeCard(i) {
   flipper.append(front, el("div", "badge", "<i></i><i></i><i></i>"));
   card.appendChild(flipper);
   if (isItemPlaying(it)) card.classList.add("playing");
+  if (it._new) {
+    delete it._new;
+    card.classList.add("enter");
+    flipper.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
+  }
   return card;
 }
 function placeholder(it) {
@@ -902,18 +921,25 @@ function placeholder(it) {
 }
 // Move existing cover elements to their new positions in a refreshed list (matched by song),
 // so a song change slides the row along instead of rebuilding every cover.
-function reuseCards(next) {
+function reuseCards(next, anchorShift = 0) {
   const pool = new Map();
   for (const [i, card] of cards) {
     const k = list[i]?.uri;
     if (!k) { card.remove(); continue; }
+    card._was = i;
     if (!pool.has(k)) pool.set(k, []);
     pool.get(k).push(card);
   }
   cards.clear();
+  // Songs that weren't in the list before drop in (see makeCard).
+  const known = new Set(list.map((x) => x.uri));
+  next.forEach((it) => { if (!known.has(it.uri)) it._new = true; });
   next.forEach((it, i) => {
     const card = pool.get(it.uri)?.shift();
     if (!card) return;
+    // Slide from its old slot (relative to the row as a whole) instead of jumping.
+    card._from = (card._from || 0) + (card._was - i) + anchorShift;
+    if (Math.abs(card._from) > 6) card._from = 0;
     card.dataset.i = String(i);
     card.classList.toggle("playing", isItemPlaying(it));
     cards.set(i, card);
@@ -1197,12 +1223,13 @@ async function refreshQueue() {
     if (j < 0) j = fresh.findIndex((x) => x.uri === before.uri);
   }
   raw = fresh;
-  reuseCards(fresh); // keep the covers that are still there: no flash, no reload
+  reuseCards(fresh, j >= 0 ? j - Math.round(target) : 0); // keep the covers that are still there: no flash, no reload
   list = fresh.slice();
   centerIdx = -1;
   setStatus(list.length ? "" : "empty");
   if (!list.length) return;
   if (j >= 0) { pos = j + rel; target = following ? curIdx : j; } else pos = target = curIdx;
+  setTimeout(() => { for (const x of list) delete x._new; }, 0); // only covers on screen now get the drop-in
   vel = 0;
   layout();
   kick();
