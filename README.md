@@ -16,6 +16,7 @@ Cover Flow for your Spotify library, as a home-screen web app. Browse your saved
 
 - Swipe or drag to browse; tap a side cover to bring it to the centre
 - Tap the centre cover to flip it; tap a song to play from there; Play / Shuffle for the whole album or playlist
+- **Double-tap a song** (a Queue cover, or a song in one of your playlists) to flip to its whole album. The ‹ arrow goes back to the playlist.
 - Queue tab: recently played on the left, now playing in the middle, up next on the right. Tap an upcoming track to skip ahead to it.
 - Built for landscape: turn the phone sideways for big covers and a two-column flip side (portrait still works)
 - Sort (top right) cycles Recent → Title → Artist

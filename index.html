@@ -83,7 +83,11 @@ svg{display:block}
 .back-msg{display:grid;place-items:center;height:100%;padding:24px;font-size:13px;line-height:1.5;color:var(--dim);text-align:center}
 .disc{padding:14px 12px 6px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
 .row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:4px;color:rgba(255,255,255,.84)}
+.row{touch-action:manipulation}
 .row:active,.row.sel{background:rgba(255,255,255,.08)}
+.backup{margin:0 -6px 0 -10px}
+.short .back-head .backup{position:absolute;left:6px;top:8px;margin:0}
+.short .back-side:has(.backup) .back-art{margin-left:28px}
 @media (hover:hover){.row:hover{background:rgba(255,255,255,.06);cursor:pointer}}
 .row-n{display:grid;place-items:center;height:16px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
 .row-n em{font-style:normal}
@@ -310,6 +314,7 @@ const ICON = {
   open: `<path ${LINE} d="M9 6h9v9M18 6 6.5 17.5"/>`,
   refresh: `<path ${LINE} d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6"/>`,
   shuffle: `<path ${LINE} d="M3.5 7h3c2.2 0 3.3 1 4.4 2.8l2.2 4.4c1.1 1.8 2.2 2.8 4.4 2.8h2.9M17.5 14l3 3-3 3M3.5 17h3c1.3 0 2.2-.4 2.9-1M14 8c.8-.7 1.7-1 3-1h3.4M17.5 4l3 3-3 3"/>`,
+  chevron: `<path ${LINE} d="M14.5 6 8.5 12l6 6"/>`,
   flipBack: `<path ${LINE} d="M4.5 12a7.5 7.5 0 0 1 13.2-4.9M19.5 12a7.5 7.5 0 0 1-13.2 4.9M18 3.5v4h-4M6 20.5v-4h4"/>`,
   sort: `<path ${LINE} d="M4 7h9M4 12h6M4 17h3.5M17 5.5v13m0 0-3-3m3 3 3-3"/>`,
   gear: `<path ${LINE} d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle ${LINE} cx="16" cy="7" r="2"/><circle ${LINE} cx="8" cy="17" r="2"/>`,
@@ -457,6 +462,7 @@ function queueItem(t, offset) {
     uri: t.uri, id: t.id, kind: "track", offset, name: t.name || "Unknown",
     sub: ep ? t.show?.name || "" : artistNames(t.artists),
     img: pickImage(t.album?.images || t.images || t.show?.images), album: t.album?.uri || t.show?.uri || "", year: "",
+    albumName: t.album?.name || "", albumArtist: artistNames(t.album?.artists), albumYear: (t.album?.release_date || "").slice(0, 4),
   };
 }
 
@@ -501,6 +507,8 @@ function trackRow(t) {
     uri: t.uri, name: t.name || "Unknown",
     artist: t.type === "episode" ? t.show?.name || "" : artistNames(t.artists),
     ms: t.duration_ms || 0, num: t.track_number, disc: t.disc_number || 1,
+    album: t.album?.uri || "", albumName: t.album?.name || "", albumArtist: artistNames(t.album?.artists),
+    albumYear: (t.album?.release_date || "").slice(0, 4), img: pickImage(t.album?.images),
   };
 }
 function getTracks(it) {
@@ -509,7 +517,7 @@ function getTracks(it) {
     if (it.kind === "album") {
       const seed = albumTrackSeed.get(it.uri);
       let items = seed?.items || [];
-      if (!seed || seed.total > items.length) items = await paged(`/albums/${it.id}/tracks`, { limit: 50 });
+      if (!seed || seed.total > items.length) items = await paged(`/albums/${it.id || idOf(it.uri)}/tracks`, { limit: 50 });
       return items.map(trackRow).filter(Boolean);
     }
     if (!it.own) {
@@ -605,14 +613,14 @@ const player = {
 
 function isItemPlaying(it) {
   if (!it) return false;
-  if (settings.source === "queue") return it.offset === 0;
+  if (it.offset !== undefined) return it.offset === 0;
   const np = nowPlaying();
   return it.kind === "album" ? np.album === it.uri : np.context === it.uri;
 }
 
 async function playItem(it, opts = {}) {
   if (!it) return;
-  if (settings.source === "queue") {
+  if (it.offset !== undefined) {
     if (it.offset === 0) return player.toggle();
     if (it.offset < 0) return player.play({ uris: [it.uri] });
     toast(it.offset === 1 ? "Skipping ahead…" : `Skipping ${it.offset} songs ahead…`);
@@ -629,14 +637,13 @@ async function playItem(it, opts = {}) {
 }
 
 function playTrack(i) {
-  const it = list[flipIdx];
-  if (!it || !flipTracks?.[i]) return;
-  player.play({ context_uri: it.uri, offset: { position: i } });
+  if (!backItem || !flipTracks?.[i]) return;
+  player.play({ context_uri: backItem.uri, offset: { position: i } });
 }
 
 function openInSpotify(it) {
   if (!it) return;
-  const uri = settings.source === "queue" ? it.album || it.uri : it.uri;
+  const uri = it.offset !== undefined ? it.album || it.uri : it.uri;
   window.open(`https://open.spotify.com/${typeOf(uri)}/${idOf(uri)}`, "_blank");
 }
 
@@ -774,7 +781,7 @@ function placeholder(it) {
   return d;
 }
 function resetCards() {
-  flip = flipVel = flipTarget = 0; flipIdx = -1; flipTracks = null; selRow = -1;
+  flip = flipVel = flipTarget = 0; flipIdx = -1; flipTracks = null; selRow = -1; backItem = null; backStack = [];
   for (const c of cards.values()) c.remove();
   cards.clear();
   centerIdx = -1;
@@ -837,23 +844,52 @@ function setBg(url) {
 }
 
 /* ---------- flip ---------- */
-function flipOpen(i) {
-  if (settings.source === "queue" || !list[i]) return;
-  if (flipIdx === i && flipTarget === 1) return;
+// The flipped side shows a collection: normally the card's own album/playlist, but a queue song
+// (double-tap) flips to its album, and a song in a playlist can open its album, with a way back.
+let backItem = null, backStack = [];
+
+function collectionFor(it) {
+  if (!it) return null;
+  if (it.offset !== undefined) {
+    if (typeOf(it.album) !== "album") return null;
+    return { uri: it.album, id: idOf(it.album), kind: "album", name: it.albumName || "", sub: it.albumArtist || it.sub,
+      year: it.albumYear || "", img: it.img, highlight: it.uri };
+  }
+  return { ...it };
+}
+
+function flipOpen(i, coll) {
+  coll = coll || collectionFor(list[i]);
+  if (!coll || !list[i]) return;
   if (flipIdx >= 0 && flipIdx !== i) clearFlip();
   const card = cards.get(i);
   if (!card) return;
-  const it = list[i];
-  flipIdx = i; flipTarget = 1; selRow = -1; flipTracks = null;
-  const back = el("div", "back");
+  flipIdx = i; flipTarget = 1; backStack = [];
+  showOnBack(coll);
+  kick();
+}
+
+const backSub = (c) => [c.sub, c.year].filter(Boolean).join("  ·  ");
+
+function showOnBack(coll, push) {
+  const card = cards.get(flipIdx);
+  if (!card) return;
+  const listNow = card.querySelector(".back-list");
+  if (push && backItem) backStack.push({ item: backItem, scroll: listNow ? listNow.scrollTop : 0 });
+  backItem = coll; selRow = -1; flipTracks = null;
+  let back = card.querySelector(".back");
+  if (!back) { back = el("div", "back"); card.firstChild.appendChild(back); }
+  const token = (back._token = (back._token || 0) + 1);
+  const prev = backStack[backStack.length - 1];
   back.innerHTML = `
     <div class="back-side">
     <div class="back-head">
-      <div class="back-art">${it.img ? `<img src="${esc(it.img)}" alt="" draggable="false">` : ""}</div>
+      ${prev ? `<button class="ib backup" data-act="backup" aria-label="Back to ${esc(prev.item.name)}">${svg(ICON.chevron, 18)}</button>` : ""}
+      <div class="back-art">${coll.img ? `<img src="${esc(coll.img)}" alt="" draggable="false">` : ""}</div>
       <div class="back-meta">
-        <div class="kind">${it.kind === "playlist" ? "Playlist" : "Album"}</div>
-        <div class="back-title">${esc(it.name)}</div>
-        <div class="back-sub">${esc([it.sub, it.year].filter(Boolean).join("  ·  "))}</div>
+        <div class="kind">${coll.kind === "playlist" ? "Playlist" : "Album"}</div>
+        <div class="back-title">${esc(coll.name || "Album")}</div>
+        <div class="back-sub">${esc(backSub(coll))}</div>
       </div>
       <button class="ib" data-act="open" aria-label="Open in Spotify">${svg(ICON.open, 16)}</button>
       <button class="ib" data-act="unflip" aria-label="Flip back">${svg(ICON.flipBack, 17)}</button>
@@ -865,16 +901,51 @@ function flipOpen(i) {
     </div>
     </div>
     <div class="back-list"><div class="back-msg"><span class="spinner"></span></div></div>`;
-  card.firstChild.appendChild(back);
-  kick();
-  getTracks(it).then(
-    (tracks) => { if (flipIdx === i && back.isConnected) { flipTracks = tracks; renderTracks(back, it, tracks); } },
+  getTracks(coll).then(
+    (tracks) => {
+      if (backItem !== coll || back._token !== token || !back.isConnected) return;
+      flipTracks = tracks;
+      renderTracks(back, coll, tracks);
+      const listEl = $(".back-list", back);
+      if (coll.highlight) {
+        const at = tracks.findIndex((t) => t.uri === coll.highlight);
+        if (at >= 0) {
+          selRow = at;
+          markRows();
+          listEl.querySelector(`.row[data-track="${at}"]`)?.scrollIntoView({ block: "center" });
+        }
+      } else if (coll._scroll) {
+        listEl.scrollTop = coll._scroll;
+        delete coll._scroll;
+      }
+    },
     (e) => {
-      if (flipIdx !== i || !back.isConnected) return;
+      if (backItem !== coll || back._token !== token || !back.isConnected) return;
       if (e.auth) return authLost();
       $(".back-list", back).innerHTML = `<div class="back-msg">${e.soft ? esc(e.message) : `Couldn't load the songs.<br><span class="small">${esc(e.message)}</span>`}</div>`;
     }
   );
+}
+
+function popBack() {
+  const prev = backStack.pop();
+  if (!prev) return false;
+  prev.item._scroll = prev.scroll;
+  showOnBack(prev.item);
+  return true;
+}
+
+function showSongAlbum(t) {
+  if (typeOf(t?.album) !== "album") return toast("That one doesn't have an album page.");
+  showOnBack({ uri: t.album, id: idOf(t.album), kind: "album", name: t.albumName || "", sub: t.albumArtist || "",
+    year: t.albumYear || "", img: t.img || "", highlight: t.uri }, true);
+}
+
+function openSongAlbum(i) {
+  const coll = collectionFor(list[i]);
+  if (!coll) return toast("That one doesn't have an album page.");
+  go(i);
+  flipOpen(i, coll);
 }
 
 function renderTracks(back, it, tracks) {
@@ -896,11 +967,11 @@ function renderTracks(back, it, tracks) {
 }
 
 function markRows() {
-  if (flipIdx < 0 || !flipTracks) return;
+  if (flipIdx < 0 || !flipTracks || !backItem) return;
   const back = cards.get(flipIdx)?.querySelector(".back");
   if (!back) return;
-  const np = nowPlaying(), it = list[flipIdx];
-  const ctx = it.kind === "album" ? np.album === it.uri : np.context === it.uri;
+  const np = nowPlaying();
+  const ctx = backItem.kind === "album" ? np.album === backItem.uri : np.context === backItem.uri;
   back.querySelectorAll(".row").forEach((r) => {
     const t = flipTracks[+r.dataset.track];
     const cur = ctx && t && t.uri === np.uri;
@@ -918,7 +989,7 @@ function unflip() {
 function clearFlip() {
   const card = cards.get(flipIdx);
   if (card) { card.querySelector(".back")?.remove(); card.firstChild.style.transform = ""; }
-  flipIdx = -1; flipTracks = null; flip = flipVel = flipTarget = 0;
+  flipIdx = -1; flipTracks = null; backItem = null; backStack = []; flip = flipVel = flipTarget = 0;
 }
 
 /* ---------- loading ---------- */
@@ -1054,7 +1125,19 @@ function showSettings() {
  * ================================================================== */
 document.addEventListener("click", (e) => {
   const row = e.target.closest(".row");
-  if (row) { selRow = +row.dataset.track; markRows(); playTrack(selRow); return; }
+  if (row) {
+    const i = +row.dataset.track;
+    if (backItem?.kind === "playlist") {
+      const dbl = isDoubleTap("row" + i);
+      clearTimeout(tapTimer);
+      if (dbl) return showSongAlbum(flipTracks?.[i]);
+      selRow = i; markRows();
+      tapTimer = setTimeout(() => playTrack(i), 300);
+      return;
+    }
+    selRow = i; markRows(); playTrack(i);
+    return;
+  }
   if (e.target === $(".sheet-wrap")) return closeSheet();
   const src = e.target.closest("[data-src]");
   if (src) {
@@ -1065,8 +1148,9 @@ document.addEventListener("click", (e) => {
   }
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
-  const it = flipIdx >= 0 ? list[flipIdx] : list[Math.round(target)];
+  const it = flipIdx >= 0 && backItem ? backItem : list[Math.round(target)];
   switch (act) {
+    case "backup": popBack(); break;
     case "refresh": trackCache.clear(); load(true, false); pollPlayer(); break;
     case "settings": showSettings(); break;
     case "play": playItem(it); break;
@@ -1119,11 +1203,49 @@ const endDrag = (e) => {
 stage.addEventListener("pointerup", endDrag);
 stage.addEventListener("pointercancel", endDrag);
 
+// Double-tap detection (single taps on songs wait a beat so a second tap can win).
+let lastTap = { key: "", t: 0 }, tapTimer = 0;
+function isDoubleTap(key) {
+  const now = performance.now();
+  const dbl = lastTap.key === key && now - lastTap.t < 320;
+  lastTap = dbl ? { key: "", t: 0 } : { key, t: now };
+  return dbl;
+}
+
+let lastCardTap = { i: -1, t: 0 };
 function tapCard(i) {
+  if (settings.source === "queue") {
+    // The first tap may slide a side cover to the centre, so the second tap can land on a
+    // different card: a quick second tap always means "the cover from the first tap".
+    const now = performance.now();
+    clearTimeout(tapTimer);
+    if (lastCardTap.i >= 0 && now - lastCardTap.t < 320) {
+      const j = lastCardTap.i;
+      lastCardTap = { i: -1, t: 0 };
+      return openSongAlbum(j);
+    }
+    lastCardTap = { i, t: now };
+    if (flipIdx === i && flipTarget === 1) return unflip();
+    if (i !== Math.round(target)) return go(i);
+    tapTimer = setTimeout(() => playItem(list[i]), 300);
+    return;
+  }
   if (i !== Math.round(target)) return go(i);
-  if (settings.source === "queue") return playItem(list[i]);
   flipIdx === i && flipTarget === 1 ? unflip() : flipOpen(i);
 }
+
+// Desktop browsers: right-click does the same as a double-tap.
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest(".stage")) return;
+  e.preventDefault();
+  const row = e.target.closest(".row");
+  if (row) { if (backItem?.kind === "playlist") showSongAlbum(flipTracks?.[+row.dataset.track]); return; }
+  const card = e.target.closest(".card");
+  if (!card || e.target.closest(".back")) return;
+  const i = +card.dataset.i;
+  if (settings.source === "queue") openSongAlbum(i);
+  else if (!(flipIdx === i && flipTarget === 1)) { go(i); flipOpen(i); }
+});
 
 addEventListener("wheel", (e) => {
   if (e.target.closest(".back-list, .sheet, .gate")) return;
@@ -1147,8 +1269,8 @@ addEventListener("keydown", (e) => {
   const keys = {
     ArrowRight: () => go(c + 1), ArrowLeft: () => go(c - 1),
     ArrowDown: () => (flipped ? moveSel(1) : go(c + 1)), ArrowUp: () => (flipped ? moveSel(-1) : go(c - 1)),
-    Enter: () => (flipped ? (selRow >= 0 ? playTrack(selRow) : playItem(list[flipIdx], { shuffle: false })) : tapCard(c)),
-    " ": () => player.toggle(), Escape: () => (flipped ? unflip() : closeSheet()),
+    Enter: () => (flipped ? (selRow >= 0 ? playTrack(selRow) : playItem(backItem, { shuffle: false })) : tapCard(c)),
+    " ": () => player.toggle(), Escape: () => (flipped ? popBack() || unflip() : closeSheet()),
   };
   if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
 });
