@@ -1106,7 +1106,7 @@ function showOnBack(coll, push) {
         if (at >= 0) {
           selRow = at;
           markRows();
-          listEl.querySelector(`.row[data-track="${at}"]`)?.scrollIntoView({ block: "center" });
+          revealRow(listEl.querySelector(`.row[data-track="${at}"]`), true);
         }
       } else if (coll._scroll) {
         listEl.scrollTop = coll._scroll;
@@ -1119,6 +1119,17 @@ function showOnBack(coll, push) {
       $(".back-list", back).innerHTML = `<div class="back-msg">${e.soft ? esc(e.message) : `Couldn't load the songs.<br><span class="small">${esc(e.message)}</span>`}</div>`;
     }
   );
+}
+
+// Scroll a song row into view inside its tracklist only. (scrollIntoView also scrolls every
+// container around it, which shifted the whole Coverflow screen up and hid the top bar.)
+function revealRow(row, center) {
+  const box = row?.parentElement;
+  if (!box) return;
+  const top = row.offsetTop - (row.offsetParent === box ? 0 : box.offsetTop), h = row.offsetHeight, view = box.clientHeight;
+  if (center) box.scrollTop = top - (view - h) / 2;
+  else if (top < box.scrollTop) box.scrollTop = top;
+  else if (top + h > box.scrollTop + view) box.scrollTop = top + h - view;
 }
 
 function popBack() {
@@ -1488,7 +1499,7 @@ function moveSel(d) {
   if (!flipTracks?.length) return;
   selRow = clamp((selRow < 0 ? (d > 0 ? -1 : flipTracks.length) : selRow) + d, 0, flipTracks.length - 1);
   markRows();
-  cards.get(flipIdx)?.querySelector(`.row[data-track="${selRow}"]`)?.scrollIntoView({ block: "nearest" });
+  revealRow(cards.get(flipIdx)?.querySelector(`.row[data-track="${selRow}"]`));
 }
 
 ui.pbar.addEventListener("click", (e) => {

@@ -708,6 +708,8 @@
       mpTime: q(".lcf-mp-time"), mpDur: q(".lcf-mp-dur"), mpLike: q(".lcf-mp-like"),
     };
 
+    // Coverflow fills the window and never scrolls as a whole; undo it if anything tries.
+    root.addEventListener("scroll", () => { if (root.scrollTop || root.scrollLeft) root.scrollTop = root.scrollLeft = 0; });
     root.addEventListener("click", onClick);
     root.addEventListener("contextmenu", onContextMenu);
     stage.addEventListener("pointerdown", onDown);
@@ -1108,7 +1110,7 @@
           if (at >= 0) {
             selRow = at;
             markPlayingRow();
-            listEl.querySelector(`.lcf-row[data-track="${at}"]`)?.scrollIntoView({ block: "center" });
+            revealRow(listEl.querySelector(`.lcf-row[data-track="${at}"]`), true);
           }
         } else if (coll._scroll) {
           listEl.scrollTop = coll._scroll;
@@ -1122,6 +1124,17 @@
           `<div class="lcf-back-empty">Couldn't load tracks.<br><small>${esc(e?.message || "")}</small></div>`;
       }
     );
+  }
+
+  // Scroll a song row into view inside its tracklist only. (scrollIntoView also scrolls every
+  // container around it, which shifted the whole Coverflow screen up and hid the top bar.)
+  function revealRow(row, center) {
+    const box = row?.parentElement;
+    if (!box) return;
+    const top = row.offsetTop - (row.offsetParent === box ? 0 : box.offsetTop), h = row.offsetHeight, view = box.clientHeight;
+    if (center) box.scrollTop = top - (view - h) / 2;
+    else if (top < box.scrollTop) box.scrollTop = top;
+    else if (top + h > box.scrollTop + view) box.scrollTop = top + h - view;
   }
 
   function popBack() {
@@ -1184,7 +1197,7 @@
     if (!flipTracks?.length) return;
     selRow = clamp((selRow < 0 ? (delta > 0 ? -1 : flipTracks.length) : selRow) + delta, 0, flipTracks.length - 1);
     markPlayingRow();
-    cards.get(flipIdx)?.querySelector(`.lcf-row[data-track="${selRow}"]`)?.scrollIntoView({ block: "nearest" });
+    revealRow(cards.get(flipIdx)?.querySelector(`.lcf-row[data-track="${selRow}"]`));
   }
 
   function unflip() {
