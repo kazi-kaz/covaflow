@@ -43,7 +43,13 @@ svg{display:block}
 .flip{position:absolute;inset:0;transform-style:preserve-3d}
 .front{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:#111;-webkit-backface-visibility:hidden;backface-visibility:hidden;
   box-shadow:0 calc(var(--size) * .06) calc(var(--size) * .12) calc(var(--size) * -.04) rgba(0,0,0,.85)}
-.reflect .front{-webkit-box-reflect:below 2px linear-gradient(transparent 64%,rgba(255,255,255,.2))}
+.refl{position:absolute;left:0;right:0;top:calc(100% + 2px);height:100%;display:none;overflow:hidden;border-radius:3px;background:#111;
+  pointer-events:none;transform:scaleY(-1);-webkit-backface-visibility:hidden;backface-visibility:hidden;
+  -webkit-mask-image:linear-gradient(transparent 64%,rgba(0,0,0,.2));mask-image:linear-gradient(transparent 64%,rgba(0,0,0,.2))}
+.reflect .refl{display:block}
+.refl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease}
+.refl img.ok{opacity:1}
+.refl .shade{box-shadow:none}
 .front img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease;pointer-events:none;-webkit-user-drag:none}
 .front img.ok{opacity:1}
 .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--size) * .3);font-weight:300;color:rgba(255,255,255,.7)}
@@ -161,7 +167,7 @@ svg{display:block}
 .wall [data-act="settings"]{display:none}
 .short .sub{font-size:13px;margin-top:2px}
 .short .actions{display:none}
-.short .player{height:calc(52px + var(--sb));gap:14px;background:linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,.25));
+.short .player{height:calc(52px + var(--sb));gap:14px;background:linear-gradient(to top,rgba(0,0,0,.55),rgba(0,0,0,.3) 55%,rgba(0,0,0,0));
   -webkit-backdrop-filter:none;backdrop-filter:none}
 .short .pbar::before{background:rgba(255,255,255,.08)}
 .short .mp-art{width:34px;height:34px}
@@ -909,16 +915,22 @@ function makeCard(i) {
   const card = el("div", "card");
   card.dataset.i = String(i);
   const flipper = el("div", "flip"), front = el("div", "front");
-  if (it.img) {
+  // The reflection is a mirrored copy drawn with the cover itself (CSS box-reflect made the GPU
+  // render every cover's reflection in a separate pass each frame).
+  const refl = el("div", "refl");
+  const art = (box) => {
+    if (!it.img) { box.appendChild(placeholder(it)); return; }
     const img = new Image();
     img.decoding = "async"; img.draggable = false; img.alt = "";
     img.onload = () => img.classList.add("ok");
-    img.onerror = () => { img.remove(); front.prepend(placeholder(it)); };
+    img.onerror = () => { img.remove(); box.prepend(placeholder(it)); };
     img.src = it.img;
-    front.appendChild(img);
-  } else front.appendChild(placeholder(it));
+    box.appendChild(img);
+  };
+  art(front); art(refl);
   front.append(el("div", "shade"));
-  flipper.append(front, el("div", "badge", "<i></i><i></i><i></i>"));
+  refl.append(el("div", "shade"));
+  flipper.append(refl, front, el("div", "badge", "<i></i><i></i><i></i>"));
   card.appendChild(flipper);
   if (isItemPlaying(it)) card.classList.add("playing");
   if (it._new) {
