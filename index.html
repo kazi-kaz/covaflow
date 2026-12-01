@@ -14,6 +14,7 @@
 <title>CovaFlow</title>
 <style>
 :root{--size:260px;--cy:380px;--back-w:400px;--back-h:520px;--info-top:540px;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
   --dim:rgba(255,255,255,.56);--faint:rgba(255,255,255,.34);
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
   --ease:cubic-bezier(.2,.8,.2,1)}
@@ -49,7 +50,7 @@ svg{display:block}
 .front img.ok{opacity:1}
 .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--size) * .3);font-weight:300;color:rgba(255,255,255,.7)}
 .shade{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,var(--shade));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
-.badge{position:absolute;left:8px;bottom:8px;display:none;gap:2px;align-items:flex-end;width:22px;height:22px;padding:5px;border-radius:3px;background:rgba(0,0,0,.6)}
+.badge{position:absolute;left:8px;bottom:8px;display:none;transform:translateZ(1px);-webkit-backface-visibility:hidden;backface-visibility:hidden;gap:2px;align-items:flex-end;width:22px;height:22px;padding:5px;border-radius:3px;background:rgba(0,0,0,.6)}
 .card.playing .badge{display:flex}
 .badge i,.row-eq b{display:block;flex:1;height:100%;background:#fff;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
 .badge i:nth-child(2),.row-eq b:nth-child(2){animation-delay:-.35s}
@@ -97,8 +98,11 @@ svg{display:block}
 .row-d{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
 
 /* top */
-.top{position:fixed;left:0;right:0;top:calc(var(--st) + 6px);z-index:5;height:40px;display:flex;align-items:center;justify-content:center;
-  transition:opacity .4s,transform .5s var(--ease)}
+.top{position:fixed;left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);top:calc(var(--st) + 6px);z-index:5;height:40px;
+  display:flex;align-items:center;justify-content:center;transition:opacity .4s,transform .5s var(--ease)}
+.top-l,.top-r{position:absolute;top:2px;display:flex;align-items:center;gap:4px}
+.top-l{left:0}.top-r{right:0}
+.count{padding-left:4px;font-size:11px;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--faint);white-space:nowrap}
 .tabs{position:relative;display:flex;gap:24px}
 .tabs button{padding:11px 0;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);transition:color .2s}
 .tabs button.on{color:#fff}
@@ -106,8 +110,6 @@ svg{display:block}
 .ib{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--dim)}
 .ib:active{background:rgba(255,255,255,.1);color:#fff}
 @media (hover:hover){.ib:hover{color:#fff;background:rgba(255,255,255,.08)}}
-.top .gear{position:absolute;right:10px;top:2px}
-.top .refresh{position:absolute;left:10px;top:2px}
 
 /* title under the cover */
 .info{position:fixed;left:50%;top:var(--info-top);z-index:5;width:min(560px,88vw);transform:translateX(-50%);text-align:center;transition:opacity .2s}
@@ -118,33 +120,11 @@ svg{display:block}
 .tb:active{color:#fff}
 @media (hover:hover){.tb:hover{color:#fff}}
 .q .coll-only,.q .sort-btn{display:none}
-.short .actions{display:none}
-.short .info{width:min(520px,70vw)}
-.short .title{font-size:17px}
-.short .sub{font-size:12.5px}
-.short .scrub{bottom:calc(var(--sb) + 62px)}
-.short .player{height:calc(56px + var(--sb))}
-.short .mp-art{width:36px;height:36px}
-.empty .info,.empty .scrub{visibility:hidden}
-
-/* scrubber */
-.scrub{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 72px);z-index:5;display:flex;align-items:center;gap:14px;padding:0 18px;
-  max-width:620px;margin:0 auto}
-.sort-btn{flex:none;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:8px 0}
-.sort-btn b{color:#fff;font-weight:600;margin-left:4px}
-.track{position:relative;flex:1;height:28px;touch-action:none;cursor:pointer}
-.track::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.15)}
-.fill{position:absolute;left:0;top:50%;width:0;height:1px;background:rgba(255,255,255,.6)}
-.thumb{position:absolute;top:50%;left:0;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
-.scrub.active .thumb{transform:scale(1.7)}
-.bubble{position:absolute;bottom:calc(100% + 14px);left:50%;max-width:220px;padding:5px 9px;border-radius:4px;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;font-size:12px;font-weight:600;background:rgba(0,0,0,.8);opacity:0;transform:translateX(-50%) scale(.59);transform-origin:bottom center;
-  transition:opacity .15s;pointer-events:none}
-.scrub.active .bubble{opacity:1}
-.count{flex:none;min-width:60px;text-align:right;font-size:11px;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--faint)}
+.empty .info{visibility:hidden}
+@media (max-width:480px){.count{display:none}}
 
 /* player */
-.player{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 14px var(--sb) 14px;height:calc(64px + var(--sb));
+.player{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 calc(var(--sr) + 14px) var(--sb) calc(var(--sl) + 14px);height:calc(64px + var(--sb));
   display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .pbar{position:absolute;left:0;right:0;top:-8px;height:16px;touch-action:none;cursor:pointer}
 .pbar::before{content:"";position:absolute;left:0;right:0;top:8px;height:1px;background:rgba(255,255,255,.1)}
@@ -160,6 +140,38 @@ svg{display:block}
 .mp-time{display:none;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;margin-left:8px}
 @media (min-width:700px){.mp-time{display:block}}
 
+/* ---------- landscape (the main way to use it) ---------- */
+.back-side{display:flex;flex-direction:column}
+.short .top{height:34px;top:calc(var(--st) + 4px)}
+.short .top-l,.short .top-r{top:-1px}
+.short .tabs button{padding:9px 0}
+.short .tab-line{bottom:4px}
+.short .info{width:min(560px,60vw)}
+.short .title{font-size:18px}
+.short .sub{font-size:13px;margin-top:2px}
+.short .actions{display:none}
+.short .player{height:calc(52px + var(--sb));gap:14px;background:linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,.25));
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+.short .pbar::before{background:rgba(255,255,255,.08)}
+.short .mp-art{width:34px;height:34px}
+.short .mp-text{flex:0 1 auto;max-width:42vw}
+.short .mp-ctrl{margin-left:auto}
+.short .mp-ctrl .play{width:34px;height:34px}
+.short .mp-time{display:block}
+.short .toast{bottom:calc(var(--sb) + 64px)}
+/* flip side: artwork + buttons on the left, songs on the right */
+.short .back{flex-direction:row}
+.short .back-side{flex:none;width:38%;padding:16px 16px 14px;border-right:1px solid rgba(255,255,255,.07);position:relative}
+.short .back-head{flex-direction:column;align-items:stretch;gap:12px;padding:0}
+.short .back-art{width:min(100%,calc(var(--back-h) - 200px));height:auto;aspect-ratio:1}
+.short .back-head .ib{position:absolute;top:8px}
+.short .back-head .ib[data-act="open"]{right:44px}
+.short .back-head .ib[data-act="unflip"]{right:8px}
+.short .back-btns{flex-wrap:wrap;padding:12px 0 0;border:0;margin-top:auto}
+.short .stats{width:100%;margin:8px 0 0}
+.short .back-meta{flex:none}
+.short .back-list{padding:8px 8px 10px}
+
 /* overlays */
 .status{position:fixed;left:50%;top:var(--cy);z-index:4;display:none;flex-direction:column;align-items:center;gap:14px;width:min(360px,84vw);
   transform:translate(-50%,-50%);text-align:center;font-size:14px;line-height:1.45;color:rgba(255,255,255,.72)}
@@ -167,7 +179,7 @@ svg{display:block}
 .small{font-size:12px;color:var(--faint);word-break:break-word}
 .spinner{display:inline-block;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.15);border-top-color:rgba(255,255,255,.8);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 116px);z-index:20;max-width:86vw;padding:10px 16px;border-radius:8px;background:rgba(20,20,24,.95);
+.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 84px);z-index:20;max-width:86vw;padding:10px 16px;border-radius:8px;background:rgba(20,20,24,.95);
   box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5);font-size:13px;line-height:1.4;text-align:center;
   opacity:0;transform:translate(-50%,8px);transition:opacity .2s,transform .3s var(--ease);pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -216,12 +228,12 @@ svg{display:block}
   <div class="status"></div>
 
   <nav class="top">
-    <button class="ib refresh" data-act="refresh" aria-label="Reload"></button>
+    <div class="top-l"><button class="ib" data-act="refresh" aria-label="Reload"></button><span class="count"></span></div>
     <div class="tabs">
       <button data-src="albums">Albums</button><button data-src="playlists">Playlists</button><button data-src="queue">Queue</button>
       <i class="tab-line"></i>
     </div>
-    <button class="ib gear" data-act="settings" aria-label="Settings"></button>
+    <div class="top-r"><button class="ib sort-btn" data-act="sort" aria-label="Sort"></button><button class="ib" data-act="settings" aria-label="Settings"></button></div>
   </nav>
 
   <section class="info">
@@ -233,12 +245,6 @@ svg{display:block}
       <button class="tb" data-act="open"></button>
     </div>
   </section>
-
-  <div class="scrub">
-    <button class="sort-btn" data-act="sort">Sort<b></b></button>
-    <div class="track"><div class="fill"></div><div class="thumb"><span class="bubble"></span></div></div>
-    <div class="count"></div>
-  </div>
 
   <footer class="player">
     <div class="pbar"><div class="pfill"></div></div>
@@ -305,6 +311,7 @@ const ICON = {
   refresh: `<path ${LINE} d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6"/>`,
   shuffle: `<path ${LINE} d="M3.5 7h3c2.2 0 3.3 1 4.4 2.8l2.2 4.4c1.1 1.8 2.2 2.8 4.4 2.8h2.9M17.5 14l3 3-3 3M3.5 17h3c1.3 0 2.2-.4 2.9-1M14 8c.8-.7 1.7-1 3-1h3.4M17.5 4l3 3-3 3"/>`,
   flipBack: `<path ${LINE} d="M4.5 12a7.5 7.5 0 0 1 13.2-4.9M19.5 12a7.5 7.5 0 0 1-13.2 4.9M18 3.5v4h-4M6 20.5v-4h4"/>`,
+  sort: `<path ${LINE} d="M4 7h9M4 12h6M4 17h3.5M17 5.5v13m0 0-3-3m3 3 3-3"/>`,
   gear: `<path ${LINE} d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle ${LINE} cx="16" cy="7" r="2"/><circle ${LINE} cx="8" cy="17" r="2"/>`,
 };
 
@@ -640,8 +647,7 @@ const app = $("#app"), stage = $(".stage"), statusBox = $(".status");
 const ui = {
   info: $(".info"), title: $(".title"), sub: $(".sub"), count: $(".count"),
   play: $('[data-act="play"]'), shuffle: $('[data-act="shuffle"]'), open: $('[data-act="open"]'),
-  sort: $(".sort-btn b"), tabs: $(".tabs"), tabLine: $(".tab-line"),
-  scrub: $(".scrub"), track: $(".track"), fill: $(".fill"), thumb: $(".thumb"), bubble: $(".bubble"),
+  tabs: $(".tabs"), tabLine: $(".tab-line"),
   top: $(".top"), player: $(".player"),
   mpArt: $(".mp-art"), mpTitle: $(".mp-title"), mpArtist: $(".mp-artist"), mpToggle: $('[data-act="toggle"]'),
   pbar: $(".pbar"), pfill: $(".pfill"), mpTime: $(".mp-time"),
@@ -660,28 +666,29 @@ let loadToken = 0, queueTimer = 0, bgTimer = 0, toastTimer = 0, snapTimer = 0;
 /* ---------- geometry ---------- */
 function geometry() {
   const W = innerWidth, H = innerHeight;
+  const short = H < 560 && W > H; // phone in landscape: the main layout
+  app.classList.toggle("short", short);
   const topY = ui.top.getBoundingClientRect().bottom;
-  const botY = ui.scrub.getBoundingClientRect().top;
+  const botY = ui.player.getBoundingClientRect().top - (short ? 4 : 24);
   const free = botY - topY;
   const phone = W < 700;
-  const short = H < 560; // phone in landscape: classic iPod pose
-  app.classList.toggle("short", short);
-  const infoH = short ? 50 : 100;
-  const size = Math.round(clamp(Math.min(W * (phone ? 0.56 : 0.26), (free - infoH - 40) * 0.85), 110, 430));
-  const block = size + 24 + infoH;
-  const cy = Math.round(Math.max(topY + 16 + size / 2, topY + (free - block) / 2 + size / 2 + (short ? 0 : 16)));
+  const infoH = short ? 46 : 100;
+  const gap = short ? 12 : 24;
+  const size = Math.round(clamp(Math.min(W * (phone ? 0.56 : short ? 0.34 : 0.26), free - infoH - gap - (short ? 12 : 40)), 110, 430));
+  const block = size + gap + infoH;
+  const cy = Math.round(Math.max(topY + 10 + size / 2, topY + (free - block) / 2 + size / 2));
   Object.assign(G, {
     phone, size,
     center: size * (phone ? 0.68 : 0.7), side: size * (phone ? 0.2 : 0.24),
     depth: size * (phone ? 0.8 : 0.9), angle: phone ? 70 : 64, drag: Math.max(40, size * (phone ? 0.22 : 0.28)),
   });
   G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 3, 4, 16);
-  G.backW = Math.round(Math.min(W - 24, Math.max(size * 1.6, 460), 640));
-  G.backH = Math.round(clamp(2 * Math.min(cy - topY - 8, botY - 8 - cy), size * 1.1, size * 2.4));
+  G.backW = short ? Math.round(Math.min(W - 140, Math.max(size * 3, 520), 820)) : Math.round(Math.min(W - 24, Math.max(size * 1.6, 460), 640));
+  G.backH = Math.round(clamp(2 * Math.min(cy - topY - 6, botY - 2 - cy), size * 1.1, size * 2.4));
   const s = app.style;
   s.setProperty("--size", size + "px");
   s.setProperty("--cy", cy + "px");
-  s.setProperty("--info-top", cy + size / 2 + 24 + "px");
+  s.setProperty("--info-top", cy + size / 2 + gap + "px");
   s.setProperty("--back-w", G.backW + "px");
   s.setProperty("--back-h", G.backH + "px");
   layout();
@@ -738,9 +745,6 @@ function layout() {
   }
   ui.info.style.opacity = String(clamp(1 - flip * 1.6, 0, 1));
   ui.info.style.pointerEvents = flip > 0.3 ? "none" : "";
-  const f = n > 1 ? clamp(pos / (n - 1), 0, 1) : 0;
-  ui.thumb.style.left = (f * 100).toFixed(3) + "%";
-  ui.fill.style.width = (f * 100).toFixed(3) + "%";
   if (c !== centerIdx) { centerIdx = c; onCenter(); }
 }
 
@@ -757,8 +761,8 @@ function makeCard(i) {
     img.src = it.img;
     front.appendChild(img);
   } else front.appendChild(placeholder(it));
-  front.append(el("div", "shade"), el("div", "badge", "<i></i><i></i><i></i>"));
-  flipper.appendChild(front);
+  front.append(el("div", "shade"));
+  flipper.append(front, el("div", "badge", "<i></i><i></i><i></i>"));
   card.appendChild(flipper);
   if (isItemPlaying(it)) card.classList.add("playing");
   return card;
@@ -784,7 +788,6 @@ function onCenter() {
   ui.count.textContent = settings.source === "queue"
     ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : `Played`
     : `${centerIdx + 1} / ${list.length}`;
-  ui.bubble.textContent = settings.sort === "artist" && settings.source !== "queue" ? it.sub || it.name : it.name;
   updatePlayButton();
   clearTimeout(bgTimer);
   bgTimer = setTimeout(() => setBg(it.img), 140);
@@ -844,6 +847,7 @@ function flipOpen(i) {
   flipIdx = i; flipTarget = 1; selRow = -1; flipTracks = null;
   const back = el("div", "back");
   back.innerHTML = `
+    <div class="back-side">
     <div class="back-head">
       <div class="back-art">${it.img ? `<img src="${esc(it.img)}" alt="" draggable="false">` : ""}</div>
       <div class="back-meta">
@@ -858,6 +862,7 @@ function flipOpen(i) {
       <button class="btn solid" data-act="playall">${svg(ICON.play, 12)}<span>Play</span></button>
       <button class="btn" data-act="shuffleall">${svg(ICON.shuffle, 14)}<span>Shuffle</span></button>
       <span class="stats"></span>
+    </div>
     </div>
     <div class="back-list"><div class="back-msg"><span class="spinner"></span></div></div>`;
   card.firstChild.appendChild(back);
@@ -920,6 +925,7 @@ function clearFlip() {
 function setStatus(kind, msg) {
   if (!kind) { statusBox.classList.remove("show"); app.classList.remove("empty"); return; }
   app.classList.add("empty");
+  ui.count.textContent = "";
   statusBox.classList.add("show");
   const what = settings.source;
   if (kind === "loading") statusBox.innerHTML = `<span class="spinner"></span>`;
@@ -1074,7 +1080,7 @@ document.addEventListener("click", (e) => {
     case "toggle": player.toggle(); break;
     case "sort":
       settings.sort = SORTS[(SORTS.indexOf(settings.sort) + 1) % SORTS.length];
-      saveSettings(); syncChrome(); resort(); break;
+      saveSettings(); syncChrome(); resort(); toast("Sorted by " + sortLabel().toLowerCase()); break;
     case "sheet-close": closeSheet(); break;
     case "toggle-reflect": settings.reflections = !settings.reflections; saveSettings(); syncChrome(); showSettings(); break;
     case "logout": LS.del("token"); closeSheet(); showGate("login"); break;
@@ -1153,16 +1159,6 @@ function moveSel(d) {
   cards.get(flipIdx)?.querySelector(`.row[data-track="${selRow}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
-(function bindScrubber() {
-  let active = false;
-  const to = (x) => { const r = ui.track.getBoundingClientRect(); go(clamp((x - r.left) / r.width, 0, 1) * (list.length - 1)); };
-  ui.track.addEventListener("pointerdown", (e) => { if (!list.length) return; active = true; ui.track.setPointerCapture(e.pointerId); ui.scrub.classList.add("active"); to(e.clientX); });
-  ui.track.addEventListener("pointermove", (e) => active && to(e.clientX));
-  const end = () => { active = false; ui.scrub.classList.remove("active"); };
-  ui.track.addEventListener("pointerup", end);
-  ui.track.addEventListener("pointercancel", end);
-})();
-
 ui.pbar.addEventListener("click", (e) => {
   const dur = nowPlaying().dur;
   if (!dur) return;
@@ -1173,7 +1169,6 @@ ui.pbar.addEventListener("click", (e) => {
 function syncChrome() {
   app.classList.toggle("reflect", !!settings.reflections);
   app.classList.toggle("q", settings.source === "queue");
-  ui.sort.textContent = sortLabel();
   ui.shuffle.innerHTML = svg(ICON.shuffle, 13) + "<span>Shuffle</span>";
   ui.open.innerHTML = svg(ICON.open, 12) + `<span>${settings.source === "queue" ? "Album" : "Spotify"}</span>`;
   ui.tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.src === settings.source));
@@ -1241,6 +1236,7 @@ function authLost() {
  * ================================================================== */
 $('[data-act="refresh"]').innerHTML = svg(ICON.refresh, 16);
 $('[data-act="settings"]').innerHTML = svg(ICON.gear, 18);
+$('[data-act="sort"]').innerHTML = svg(ICON.sort, 17);
 $('[data-act="prev"]').innerHTML = svg(ICON.prev, 17);
 $('[data-act="next"]').innerHTML = svg(ICON.next, 17);
 syncChrome();
