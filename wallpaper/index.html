@@ -106,7 +106,9 @@ svg{display:block}
   display:flex;align-items:center;justify-content:center;transition:opacity .4s,transform .5s var(--ease)}
 .top-l,.top-r{position:absolute;top:2px;display:flex;align-items:center;gap:4px}
 .top-l{left:0}.top-r{right:0}
-.count{padding-left:4px;font-size:11px;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--faint);white-space:nowrap}
+.count{padding:8px 4px;font-size:11px;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--faint);white-space:nowrap}
+.count:active{color:#fff}
+@media (hover:hover){.count:hover{color:#fff}}
 .tabs{position:relative;display:flex;gap:24px}
 .tabs button{padding:11px 0;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);transition:color .2s}
 .tabs button.on{color:#fff}
@@ -235,7 +237,7 @@ svg{display:block}
   <div class="status"></div>
 
   <nav class="top">
-    <div class="top-l"><button class="ib" data-act="refresh" aria-label="Reload"></button><span class="count"></span></div>
+    <div class="top-l"><button class="ib" data-act="refresh" aria-label="Reload"></button><button class="count" data-act="nowplaying" aria-label="Go to what's playing"></button></div>
     <div class="tabs">
       <button data-src="albums">Albums</button><button data-src="playlists">Playlists</button><button data-src="queue">Queue</button>
       <i class="tab-line"></i>
@@ -1299,6 +1301,12 @@ document.addEventListener("click", (e) => {
   const it = flipIdx >= 0 && backItem ? backItem : list[Math.round(target)];
   switch (act) {
     case "backup": popBack(); break;
+    case "nowplaying": {
+      const idx = settings.source === "queue" ? list.findIndex((x) => x.offset === 0) : list.findIndex(isItemPlaying);
+      if (idx >= 0) { if (flipIdx >= 0) unflip(); go(idx); }
+      else toast(settings.source === "queue" ? "Nothing is playing" : `What's playing isn't in your ${settings.source}`);
+      break;
+    }
     case "refresh": trackCache.clear(); load(true, false); pollPlayer(); break;
     case "settings": showSettings(); break;
     case "play": playItem(it); break;
