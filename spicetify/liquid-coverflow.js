@@ -297,6 +297,11 @@
     }
     // Spotify only remembers ~20 previous songs. When the album/playlist can be read (any playlist,
     // including radios, from inside the desktop app), show everything before this song in its order.
+    // Spotify only hands over its first ~80 upcoming songs: carry on with the rest of the playlist.
+    if (c) {
+      const later = await contextAfter(c, cur, next);
+      later.forEach((x) => { x.offset = ++n; out.push(x); });
+    }
     const earlier = c ? await contextBefore(c, cur, prev) : [];
     if (earlier.length) out.splice(0, out.findIndex((x) => x.offset >= 0), ...earlier);
     out.forEach((x, i) => (x.order = i));
@@ -332,6 +337,37 @@
       if (j >= 0) return j;
     }
     return tracks.findIndex((t) => sameUri(t.uri, uri));
+  }
+  const CONTEXT_AFTER = 500;
+  const isShuffled = () => {
+    try { if (typeof S.Player.getShuffle === "function") return !!S.Player.getShuffle(); } catch { /* fall back */ }
+    const d = S.Player.data || {};
+    return !!(d.shuffle ?? d.options?.shuffle ?? d.options?.shuffling_context);
+  };
+  async function contextAfter(c, cur, next) {
+    if (isShuffled()) return []; // shuffled: Spotify doesn't say what comes after its list
+    const d = S.Player.data || {};
+    const ctx = d.context?.uri || d.context_uri || "";
+    if (!ctx) return [];
+    // The last playlist song in Spotify's upcoming list (or the current one, if it's from the playlist).
+    let anchor = null;
+    for (let i = next.length - 1; i >= 0 && !anchor; i--) {
+      const p = providerOf(next[i]);
+      if (p === "autoplay") return []; // the playlist already ends inside Spotify's list
+      if (p !== "queue") anchor = next[i]?.contextTrack || next[i];
+    }
+    if (!anchor && providerOf(cur) !== "queue" && !c.queued) anchor = { uri: c.uri, uid: c.uid };
+    if (!anchor?.uri) return [];
+    const tracks = await contextTracks(ctx);
+    const j = indexIn(tracks, anchor.uri, anchor.uid);
+    if (j < 0) return [];
+    const kind = typeOf(ctx) || "Liked Songs";
+    const albumImg = kind === "album" ? nowPlaying().img : null;
+    return tracks.slice(j + 1, j + 1 + CONTEXT_AFTER).map((t, i) => withKeys({
+      uri: t.uri, uid: t.uid, ctx, index: j + 1 + i, ctxLabel: kind, later: true,
+      name: t.name, sub: t.artist, img: t.img || albumImg, album: t.album || (kind === "album" ? ctx : ""),
+      albumName: t.albumName || "", year: "",
+    }));
   }
   async function contextBefore(c, cur, prev) {
     const d = S.Player.data || {};
@@ -552,7 +588,7 @@
   async function skipToQueueItem(it) {
     followUntil = Date.now() + 8000;
     if (it.offset === 0) { S.Player.togglePlay(); return; }
-    if (it.offset < 0 && it.ctx) {
+    if (it.ctx && (it.offset < 0 || it.later)) {
       const skipTo = { uri: it.uri, index: it.index };
       if (it.uid) skipTo.uid = it.uid;
       return playContext(it.ctx, { skipTo });
