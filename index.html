@@ -37,9 +37,7 @@ svg{display:block}
   linear-gradient(180deg,rgba(0,0,0,.5),transparent 18%,transparent 58%,rgba(0,0,0,.72))}
 
 /* stage + covers */
-.stage{position:fixed;inset:0;z-index:2;perspective:calc(var(--size) * 3);perspective-origin:50% var(--cy);touch-action:none;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)}
+.stage{position:fixed;inset:0;z-index:2;perspective:calc(var(--size) * 3);perspective-origin:50% var(--cy);touch-action:none}
 .card{position:absolute;left:50%;top:var(--cy);width:var(--size);height:var(--size);
   margin:calc(var(--size) / -2) 0 0 calc(var(--size) / -2);will-change:transform;transform-style:preserve-3d;--shade:0}
 .flip{position:absolute;inset:0;transform-style:preserve-3d}
@@ -813,7 +811,8 @@ function geometry() {
     center: size * (phone ? 0.68 : 0.7), side: size * (phone ? 0.2 : 0.24),
     depth: size * (phone ? 0.8 : 0.9), angle: phone ? 70 : 64, drag: Math.max(40, size * (phone ? 0.22 : 0.28)),
   });
-  G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 6, 6, 22); // includes a few off-screen covers, pre-decoded
+  G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 3, 4, 16);
+  G.halfW = W / 2;
   G.backW = short ? Math.round(Math.min(W - 140, Math.max(size * 3, 520), 820)) : Math.round(Math.min(W - 24, Math.max(size * 1.6, 460), 640));
   G.backH = Math.round(Math.min(clamp(2 * Math.min(cy - topY - 6, botY - 2 - cy), size * 1.1, size * 2.4), G.backW * 0.72));
   const s = app.style;
@@ -829,7 +828,7 @@ function geometry() {
 function frame(now) {
   let dt = Math.min(0.064, (now - lastT) / 1000);
   lastT = now;
-  const k = drag && drag.moved ? 900 : 150 + Math.min(Math.abs(target - pos), 8) * 45, c = 2 * Math.sqrt(k);
+  const k = drag && drag.moved ? 900 : 150 + Math.min(Math.abs(target - pos), 8) * 20, c = 2 * Math.sqrt(k);
   const kf = 90, cf = 2 * Math.sqrt(kf);
   while (dt > 0) {
     const s = Math.min(dt, 1 / 240);
@@ -880,6 +879,11 @@ function layout() {
     const z = -Math.min(ad, 1) * G.depth - Math.max(0, ad - 1) * G.size * 0.04;
     const scale = 1 + (1 - Math.min(ad, 1)) * 0.04 * (1 - flip);
     card.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(-t * G.angle).toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+    // Edge fade: each cover fades itself near the screen edge (cheap), instead of masking the whole stage.
+    const P = G.size * 3, xp = (x * P) / (P - z);
+    const edge = (Math.abs(xp) + G.size * 0.2) / G.halfW;
+    const op = edge < 0.82 ? 1 : Math.round(clamp((1.02 - edge) / 0.2, 0, 1) * 25) / 25;
+    if (card._op !== op) { card._op = op; card.style.opacity = op === 1 ? "" : String(op); }
     const zi = 10000 - Math.round(ad * 4); // coarse is enough: nearer covers just need to sit on top
     if (card._z !== zi) { card._z = zi; card.style.zIndex = String(zi); } // stacking: only when it changes
     // Shading repaints the cover (and its reflection), so only update it in small visible steps.
@@ -887,9 +891,17 @@ function layout() {
     if (card._sh !== sh) { card._sh = sh; card.style.setProperty("--shade", String(sh)); }
     if (i === flipIdx) card.firstChild.style.transform = `rotateY(${(flip * 180).toFixed(2)}deg)`;
   }
-  ui.info.style.opacity = String(clamp(1 - flip * 1.6, 0, 1));
-  ui.info.style.pointerEvents = flip > 0.3 ? "none" : "";
+  setStyle(ui.info, "opacity", flip ? String(clamp(1 - flip * 1.6, 0, 1)) : "");
+  setStyle(ui.info, "pointerEvents", flip > 0.3 ? "none" : "");
   if (c !== centerIdx) { centerIdx = c; onCenter(); }
+}
+
+// Write a style only when it changes (repeated identical writes still cost style work every frame).
+function setStyle(node, prop, val) {
+  const key = "_s_" + prop;
+  if (node[key] === val) return;
+  node[key] = val;
+  node.style[prop] = val;
 }
 
 function makeCard(i) {
