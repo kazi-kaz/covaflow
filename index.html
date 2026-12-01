@@ -479,42 +479,34 @@ function queueItem(t, offset) {
   };
 }
 
-// The left side of the queue: the songs that came right before this one in the album or
-// playlist being played. Only when shuffle is off (otherwise there's no meaningful "before"),
-// and only when Spotify lets us read that album/playlist.
-const QUEUE_PREV = 15;
-async function contextBefore(st) {
-  const cur = st?.item, ctx = st?.context?.uri;
-  if (!cur?.uri || !ctx || st.shuffle_state || st.smart_shuffle) return [];
-  const kind = typeOf(ctx);
-  if (kind !== "album" && kind !== "playlist") return [];
-  let tracks;
-  try { tracks = await getTracks({ uri: ctx, id: idOf(ctx), kind, own: true }); } catch { return []; }
-  const at = tracks.findIndex((t) => t.uri === cur.uri);
-  if (at <= 0) return [];
-  return tracks.slice(Math.max(0, at - QUEUE_PREV), at).map((t, i, arr) => ({
-    uri: t.uri, kind: "track", offset: i - arr.length, ctx, name: t.name, sub: t.artist,
-    img: kind === "album" ? pickImage(cur.album?.images) : t.img,
-    album: kind === "album" ? ctx : t.album, albumName: kind === "album" ? cur.album?.name || "" : t.albumName,
-    albumArtist: kind === "album" ? artistNames(cur.album?.artists) : t.albumArtist,
-    albumYear: kind === "album" ? (cur.album?.release_date || "").slice(0, 4) : t.albumYear, year: "",
-  }));
-}
-
 async function loadQueue() {
-  const [q, st] = await Promise.all([
-    api("/me/player/queue"),
-    api("/me/player", { query: { additional_types: "episode" } }).catch(() => ps),
-  ]);
-  if (st) { ps = st; psAt = performance.now(); }
+  const q = await api("/me/player/queue");
   const out = [];
-  if (q?.currently_playing) {
-    const same = st?.item?.uri === q.currently_playing.uri;
-    (same ? await contextBefore(st) : []).forEach((x) => out.push(x));
-  }
   if (q?.currently_playing) out.push(queueItem(q.currently_playing, 0));
   (q?.queue || []).forEach((t, i) => out.push(queueItem(t, i + 1)));
-  return out.filter(Boolean).map((x, i) => Object.assign(x, { order: i, kName: keyOf(x.name), kSub: keyOf(x.sub) }));
+  return withTrail(out.filter(Boolean)).map((x, i) => Object.assign(x, { order: i, kName: keyOf(x.name), kSub: keyOf(x.sub) }));
+}
+
+// Songs you play or skip past while CovaFlow is open slide off to the left instead of vanishing
+// (just this session, no listening history).
+const TRAIL_MAX = 25;
+let trail = [];
+function withTrail(fresh) {
+  const live = list.filter((x) => x.offset >= 0); // what the queue view showed a moment ago
+  const curNow = fresh.find((x) => x.offset === 0);
+  if (live.length && curNow) {
+    const at = live.findIndex((x) => x.uri === curNow.uri);
+    // Moved ahead within the old queue: everything before the new current was played or skipped.
+    // Started something else entirely: only the old current song was played.
+    const passed = at > 0 ? live.slice(0, at) : at < 0 ? live.filter((x) => x.offset === 0) : [];
+    const ctx = typeOf(lastCtx) === "album" || typeOf(lastCtx) === "playlist" ? lastCtx : "";
+    for (const x of passed) {
+      if (trail.length && trail[trail.length - 1].uri === x.uri) continue;
+      trail.push({ ...x, ctx: x.ctx || ctx });
+    }
+    trail = trail.slice(-TRAIL_MAX);
+  }
+  return [...trail.map((x, i, a) => ({ ...x, offset: i - a.length })), ...fresh];
 }
 
 async function loadSource(source, force) {
@@ -577,7 +569,7 @@ function getTracks(it) {
  * Playback (remote-controls the Spotify app)
  * ================================================================== */
 let ps = null, psAt = 0, lastItemUri = "", pollTimer = 0, soonTimers = [];
-let mediaOn = false, wallPaused = false, lastInput = 0;
+let mediaOn = false, wallPaused = false, lastInput = 0, lastCtx = "";
 
 function nowPlaying() {
   const it = ps?.item || {};
@@ -600,6 +592,7 @@ async function pollPlayer() {
   }
   const uri = ps?.item?.uri || "";
   const changed = uri !== lastItemUri;
+  if (!changed && ps?.context?.uri) lastCtx = ps.context.uri;
   lastItemUri = uri;
   updatePlayer();
   if (changed && settings.source === "queue") scheduleQueueRefresh(300);
@@ -847,7 +840,7 @@ function onCenter() {
   ui.title.textContent = it.name;
   ui.sub.textContent = [it.sub, it.year].filter(Boolean).join("  ·  ") || " ";
   ui.count.textContent = settings.source === "queue"
-    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : `Earlier in this ${typeOf(it.ctx) || "list"}`
+    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : "Played earlier"
     : `${centerIdx + 1} / ${list.length}`;
   updatePlayButton();
   clearTimeout(bgTimer);
