@@ -487,9 +487,20 @@ async function loadQueue() {
   if (st) { ps = st; psAt = performance.now(); }
   const out = [];
   if (q?.currently_playing) out.push(queueItem(q.currently_playing, 0));
-  (q?.queue || []).forEach((t, i) => out.push(queueItem(t, i + 1)));
-  const fresh = out.filter(Boolean);
+  // Spotify's queue API pads short lists to 20 by repeating songs; stop at the first repeat.
+  const seen = new Set(q?.currently_playing ? [q.currently_playing.uri] : []);
+  let n = 0;
+  for (const t of q?.queue || []) {
+    if (!t?.uri || seen.has(t.uri)) break;
+    seen.add(t.uri);
+    out.push(queueItem(t, ++n));
+  }
+  let fresh = out.filter(Boolean);
   const played = withTrail(fresh); // always keep the session trail up to date
+  // Anything you've already played that shows up again "up next" is Spotify's padding: cut it there.
+  const done = new Set(played.map((x) => x.uri));
+  const stop = fresh.findIndex((x) => x.offset > 0 && done.has(x.uri));
+  if (stop > 0) fresh = fresh.slice(0, stop);
   // Left side: the songs before this one in the album/playlist's own order.
   // Falls back to what you've played/skipped this session when Spotify won't share the list.
   const same = st?.item?.uri && st.item.uri === q?.currently_playing?.uri;
@@ -544,7 +555,11 @@ let trail = [];
 function withTrail(fresh) {
   const live = settings.source === "queue" ? list.filter((x) => x.offset >= 0) : []; // what the queue view showed a moment ago
   const curNow = fresh.find((x) => x.offset === 0);
-  if (live.length && curNow) {
+  const back = curNow ? trail.findIndex((x) => x.uri === curNow.uri) : -1;
+  if (back >= 0) {
+    // Went back to a song from earlier: it's playing again, and what came after it is ahead again.
+    trail = trail.slice(0, back);
+  } else if (live.length && curNow) {
     const at = live.findIndex((x) => x.uri === curNow.uri);
     // Moved ahead within the old queue: everything before the new current was played or skipped.
     // Started something else entirely: only the old current song was played.
@@ -556,7 +571,8 @@ function withTrail(fresh) {
     }
     trail = trail.slice(-TRAIL_MAX);
   }
-  return trail.map((x, i, a) => ({ ...x, offset: i - a.length, ctxLabel: "" }));
+  const nowUri = curNow?.uri;
+  return trail.filter((x) => x.uri !== nowUri).map((x, i, a) => ({ ...x, offset: i - a.length, ctxLabel: "" }));
 }
 
 async function loadSource(source, force) {
@@ -619,7 +635,7 @@ function getTracks(it) {
  * Playback (remote-controls the Spotify app)
  * ================================================================== */
 let ps = null, psAt = 0, lastItemUri = "", pollTimer = 0, soonTimers = [];
-let mediaOn = false, wallPaused = false, lastInput = 0, lastCtx = "";
+let mediaOn = false, wallPaused = false, lastInput = 0, lastCtx = "", followUntil = 0;
 
 function nowPlaying() {
   const it = ps?.item || {};
@@ -712,6 +728,7 @@ function isItemPlaying(it) {
 
 async function playItem(it, opts = {}) {
   if (!it) return;
+  followUntil = Date.now() + 8000; // whatever you just picked: the queue view follows it
   if (it.offset !== undefined) {
     if (it.offset === 0) return player.toggle();
     if (it.offset < 0) return player.play(it.ctx ? { context_uri: it.ctx, offset: { uri: it.uri } } : { uris: [it.uri] });
@@ -729,6 +746,7 @@ async function playItem(it, opts = {}) {
 }
 
 function playTrack(i) {
+  followUntil = Date.now() + 8000;
   if (!backItem || !flipTracks?.[i]) return;
   player.play({ context_uri: backItem.uri, offset: { position: i } });
 }
@@ -1138,13 +1156,20 @@ async function refreshQueue() {
   const token = ++loadToken;
   const before = list[Math.round(target)];
   const rel = before ? pos - Math.round(target) : 0;
-  const following = !before || before.offset === 0;
+  const following = !before || before.offset === 0 || Date.now() < followUntil;
   let fresh;
   try { fresh = await loadQueue(); } catch { return; }
   if (token !== loadToken || settings.source !== "queue") return;
   const cur = fresh.findIndex((x) => x.offset === 0);
   const curIdx = cur >= 0 ? cur : Math.max(0, fresh.length - 1);
-  const j = before ? fresh.findIndex((x) => x.uri === before.uri) : -1;
+  // Find where the centred song went. If it's the one now playing, that's the card to land on
+  // (not an older copy of it further left).
+  let j = -1;
+  if (before) {
+    if (fresh[curIdx]?.uri === before.uri) j = curIdx;
+    else j = fresh.findIndex((x) => x.uri === before.uri && Math.sign(x.offset) === Math.sign(before.offset));
+    if (j < 0) j = fresh.findIndex((x) => x.uri === before.uri);
+  }
   raw = fresh; list = fresh.slice();
   resetCards();
   setStatus(list.length ? "" : "empty");
