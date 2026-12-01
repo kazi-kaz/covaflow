@@ -510,7 +510,7 @@ async function loadQueue() {
 }
 
 // ---- the playing album/playlist in its own order ----
-const CONTEXT_BEFORE = 50;
+const CONTEXT_BEFORE = 500; // songs before the current one, from the album/playlist order
 const unreadable = new Set();
 const ctxKind = (ctx) => (/^spotify:(user:[^:]+:)?collection$/.test(ctx || "") ? "liked" : typeOf(ctx));
 async function contextTracks(ctx) {
@@ -519,7 +519,7 @@ async function contextTracks(ctx) {
   try {
     if (kind === "liked") {
       if (!trackCache.has(ctx)) {
-        const p = paged("/me/tracks", { limit: 50 }, 1000).then((items) => items.map((x) => trackRow(x?.track)).filter(Boolean));
+        const p = paged("/me/tracks", { limit: 50 }, 2000).then((items) => items.map((x) => trackRow(x?.track)).filter(Boolean));
         trackCache.set(ctx, p);
       }
       return await trackCache.get(ctx);
@@ -550,8 +550,9 @@ async function contextBefore(st) {
 
 // Songs you play or skip past while CovaFlow is open slide off to the left instead of vanishing
 // (just this session, no listening history).
-const TRAIL_MAX = 25;
-let trail = [];
+const TRAIL_MAX = 200;
+// Kept between launches, so a restart (or the wallpaper reloading) doesn't wipe it.
+let trail = (LS.get("trail", []) || []).slice(-TRAIL_MAX);
 function withTrail(fresh) {
   const live = settings.source === "queue" ? list.filter((x) => x.offset >= 0) : []; // what the queue view showed a moment ago
   const curNow = fresh.find((x) => x.offset === 0);
@@ -571,6 +572,8 @@ function withTrail(fresh) {
     }
     trail = trail.slice(-TRAIL_MAX);
   }
+  LS.set("trail", trail.map(({ uri, kind, name, sub, img, album, albumName, albumArtist, albumYear, ctx }) =>
+    ({ uri, kind, name, sub, img, album, albumName, albumArtist, albumYear, ctx })));
   const nowUri = curNow?.uri;
   return trail.filter((x) => x.uri !== nowUri).map((x, i, a) => ({ ...x, offset: i - a.length, ctxLabel: "" }));
 }
