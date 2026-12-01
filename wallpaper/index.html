@@ -480,11 +480,61 @@ function queueItem(t, offset) {
 }
 
 async function loadQueue() {
-  const q = await api("/me/player/queue");
+  const [q, st] = await Promise.all([
+    api("/me/player/queue"),
+    api("/me/player", { query: { additional_types: "episode" } }).catch(() => ps),
+  ]);
+  if (st) { ps = st; psAt = performance.now(); }
   const out = [];
   if (q?.currently_playing) out.push(queueItem(q.currently_playing, 0));
   (q?.queue || []).forEach((t, i) => out.push(queueItem(t, i + 1)));
-  return withTrail(out.filter(Boolean)).map((x, i) => Object.assign(x, { order: i, kName: keyOf(x.name), kSub: keyOf(x.sub) }));
+  const fresh = out.filter(Boolean);
+  const played = withTrail(fresh); // always keep the session trail up to date
+  // Left side: the songs before this one in the album/playlist's own order.
+  // Falls back to what you've played/skipped this session when Spotify won't share the list.
+  const same = st?.item?.uri && st.item.uri === q?.currently_playing?.uri;
+  const before = same ? await contextBefore(st) : [];
+  const left = before.length ? before : played;
+  return [...left, ...fresh].map((x, i) => Object.assign(x, { order: i, kName: keyOf(x.name), kSub: keyOf(x.sub) }));
+}
+
+// ---- the playing album/playlist in its own order ----
+const CONTEXT_BEFORE = 50;
+const unreadable = new Set();
+const ctxKind = (ctx) => (/^spotify:(user:[^:]+:)?collection$/.test(ctx || "") ? "liked" : typeOf(ctx));
+async function contextTracks(ctx) {
+  const kind = ctxKind(ctx);
+  if (unreadable.has(ctx) || !["album", "playlist", "liked"].includes(kind)) return [];
+  try {
+    if (kind === "liked") {
+      if (!trackCache.has(ctx)) {
+        const p = paged("/me/tracks", { limit: 50 }, 1000).then((items) => items.map((x) => trackRow(x?.track)).filter(Boolean));
+        trackCache.set(ctx, p);
+      }
+      return await trackCache.get(ctx);
+    }
+    return await getTracks({ uri: ctx, id: idOf(ctx), kind, own: true });
+  } catch {
+    trackCache.delete(ctx);
+    unreadable.add(ctx); // e.g. someone else's playlist: don't keep asking
+    return [];
+  }
+}
+async function contextBefore(st) {
+  const cur = st?.item, ctx = st?.context?.uri;
+  if (!cur?.uri || !ctx) return [];
+  const kind = ctxKind(ctx);
+  const tracks = await contextTracks(ctx);
+  const at = tracks.findIndex((t) => t.uri === cur.uri);
+  if (at <= 0) return [];
+  const label = kind === "liked" ? "Liked Songs" : kind;
+  return tracks.slice(Math.max(0, at - CONTEXT_BEFORE), at).map((t, i, arr) => ({
+    uri: t.uri, kind: "track", offset: i - arr.length, ctx, ctxLabel: label, name: t.name, sub: t.artist,
+    img: kind === "album" ? pickImage(cur.album?.images) : t.img,
+    album: kind === "album" ? ctx : t.album, albumName: kind === "album" ? cur.album?.name || "" : t.albumName,
+    albumArtist: kind === "album" ? artistNames(cur.album?.artists) : t.albumArtist,
+    albumYear: kind === "album" ? (cur.album?.release_date || "").slice(0, 4) : t.albumYear, year: "",
+  }));
 }
 
 // Songs you play or skip past while CovaFlow is open slide off to the left instead of vanishing
@@ -492,7 +542,7 @@ async function loadQueue() {
 const TRAIL_MAX = 25;
 let trail = [];
 function withTrail(fresh) {
-  const live = list.filter((x) => x.offset >= 0); // what the queue view showed a moment ago
+  const live = settings.source === "queue" ? list.filter((x) => x.offset >= 0) : []; // what the queue view showed a moment ago
   const curNow = fresh.find((x) => x.offset === 0);
   if (live.length && curNow) {
     const at = live.findIndex((x) => x.uri === curNow.uri);
@@ -506,7 +556,7 @@ function withTrail(fresh) {
     }
     trail = trail.slice(-TRAIL_MAX);
   }
-  return [...trail.map((x, i, a) => ({ ...x, offset: i - a.length })), ...fresh];
+  return trail.map((x, i, a) => ({ ...x, offset: i - a.length, ctxLabel: "" }));
 }
 
 async function loadSource(source, force) {
@@ -840,7 +890,7 @@ function onCenter() {
   ui.title.textContent = it.name;
   ui.sub.textContent = [it.sub, it.year].filter(Boolean).join("  ·  ") || " ";
   ui.count.textContent = settings.source === "queue"
-    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : "Played earlier"
+    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : (it.ctxLabel ? `Earlier in ${it.ctxLabel === "Liked Songs" ? "Liked Songs" : "this " + it.ctxLabel}` : "Played earlier")
     : `${centerIdx + 1} / ${list.length}`;
   updatePlayButton();
   clearTimeout(bgTimer);

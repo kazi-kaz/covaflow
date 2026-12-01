@@ -17,7 +17,7 @@ Cover Flow for your Spotify library, as a home-screen web app. Browse your saved
 - Swipe or drag to browse; tap a side cover to bring it to the centre
 - Tap the centre cover to flip it; tap a song to play from there; Play / Shuffle for the whole album or playlist
 - **Double-tap a song** (a Queue cover, or a song in one of your playlists) to flip to its whole album. The ‹ arrow goes back to the playlist.
-- Queue tab: now playing in the middle, up next on the right. Songs you play or skip past while CovaFlow is open slide off to the left (no listening history). Tap an upcoming track to skip ahead to it.
+- Queue tab: now playing in the middle, up next on the right, and the songs before it in the album / playlist / Liked Songs order on the left (tap one to play from there). For playlists Spotify won't share (made by someone else), the left side shows what you've played or skipped since opening CovaFlow instead. Tap an upcoming track to skip ahead to it.
 - Built for landscape: turn the phone sideways for big covers and a two-column flip side (portrait still works)
 - Sort (top right) cycles Recent → Title → Artist
 - Sliders icon (top right): reflections on/off, log out, change Client ID
