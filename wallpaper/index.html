@@ -898,6 +898,27 @@ function placeholder(it) {
   d.textContent = (it.name || "?").trim().charAt(0).toUpperCase();
   return d;
 }
+// Move existing cover elements to their new positions in a refreshed list (matched by song),
+// so a song change slides the row along instead of rebuilding every cover.
+function reuseCards(next) {
+  const pool = new Map();
+  for (const [i, card] of cards) {
+    const k = list[i]?.uri;
+    if (!k) { card.remove(); continue; }
+    if (!pool.has(k)) pool.set(k, []);
+    pool.get(k).push(card);
+  }
+  cards.clear();
+  next.forEach((it, i) => {
+    const card = pool.get(it.uri)?.shift();
+    if (!card) return;
+    card.dataset.i = String(i);
+    card.classList.toggle("playing", isItemPlaying(it));
+    cards.set(i, card);
+  });
+  for (const rest of pool.values()) rest.forEach((c) => c.remove());
+}
+
 function resetCards() {
   flip = flipVel = flipTarget = 0; flipIdx = -1; flipTracks = null; selRow = -1; backItem = null; backStack = [];
   for (const c of cards.values()) c.remove();
@@ -1173,8 +1194,10 @@ async function refreshQueue() {
     else j = fresh.findIndex((x) => x.uri === before.uri && Math.sign(x.offset) === Math.sign(before.offset));
     if (j < 0) j = fresh.findIndex((x) => x.uri === before.uri);
   }
-  raw = fresh; list = fresh.slice();
-  resetCards();
+  raw = fresh;
+  reuseCards(fresh); // keep the covers that are still there: no flash, no reload
+  list = fresh.slice();
+  centerIdx = -1;
   setStatus(list.length ? "" : "empty");
   if (!list.length) return;
   if (j >= 0) { pos = j + rel; target = following ? curIdx : j; } else pos = target = curIdx;
