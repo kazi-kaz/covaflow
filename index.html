@@ -39,7 +39,7 @@ svg{display:block}
 /* stage + covers */
 .stage{position:fixed;inset:0;z-index:2;perspective:calc(var(--size) * 3);perspective-origin:50% var(--cy);touch-action:none}
 .card{position:absolute;left:50%;top:var(--cy);width:var(--size);height:var(--size);
-  margin:calc(var(--size) / -2) 0 0 calc(var(--size) / -2);will-change:transform;transform-style:preserve-3d}
+  margin:calc(var(--size) / -2) 0 0 calc(var(--size) / -2);will-change:transform;transform-style:preserve-3d;--shade:0}
 .flip{position:absolute;inset:0;transform-style:preserve-3d}
 .front{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:#111;-webkit-backface-visibility:hidden;backface-visibility:hidden;
   box-shadow:0 calc(var(--size) * .06) calc(var(--size) * .12) calc(var(--size) * -.04) rgba(0,0,0,.85)}
@@ -47,8 +47,7 @@ svg{display:block}
 .front img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease;pointer-events:none;-webkit-user-drag:none}
 .front img.ok{opacity:1}
 .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--size) * .3);font-weight:300;color:rgba(255,255,255,.7)}
-.shade{position:absolute;inset:0;pointer-events:none;background:#000;opacity:0;will-change:opacity}
-.front::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.shade{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,var(--shade));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .badge{position:absolute;left:8px;bottom:8px;display:none;transform:translateZ(1px);-webkit-backface-visibility:hidden;backface-visibility:hidden;gap:2px;align-items:flex-end;width:22px;height:22px;padding:5px;border-radius:3px;background:rgba(0,0,0,.6)}
 .card.playing .badge{display:flex}
 .badge i,.row-eq b{display:block;flex:1;height:100%;background:#fff;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
@@ -887,10 +886,9 @@ function layout() {
     if (card._op !== op) { card._op = op; card.style.opacity = op === 1 ? "" : String(op); }
     const zi = 10000 - Math.round(ad * 4); // coarse is enough: nearer covers just need to sit on top
     if (card._z !== zi) { card._z = zi; card.style.zIndex = String(zi); } // stacking: only when it changes
-    // Shading is the opacity of a black layer on its own compositor layer, so changing it never
-    // redraws the artwork or its reflection.
-    const sh = Math.round(Math.min(0.66, ad <= 1 ? ad * 0.4 : 0.4 + (ad - 1) * 0.05) * 100) / 100;
-    if (card._sh !== sh) { card._sh = sh; card._shade.style.opacity = String(sh); }
+    // Shading repaints the cover (and its reflection), so only update it in small visible steps.
+    const sh = Math.round(Math.min(0.66, ad <= 1 ? ad * 0.4 : 0.4 + (ad - 1) * 0.05) * 40) / 40;
+    if (card._sh !== sh) { card._sh = sh; card.style.setProperty("--shade", String(sh)); }
     if (i === flipIdx) card.firstChild.style.transform = `rotateY(${(flip * 180).toFixed(2)}deg)`;
   }
   setStyle(ui.info, "opacity", flip ? String(clamp(1 - flip * 1.6, 0, 1)) : "");
@@ -919,7 +917,7 @@ function makeCard(i) {
     img.src = it.img;
     front.appendChild(img);
   } else front.appendChild(placeholder(it));
-  front.append(card._shade = el("div", "shade"));
+  front.append(el("div", "shade"));
   flipper.append(front, el("div", "badge", "<i></i><i></i><i></i>"));
   card.appendChild(flipper);
   if (isItemPlaying(it)) card.classList.add("playing");
