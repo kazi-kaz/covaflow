@@ -627,7 +627,7 @@
           <button class="lcf-ib" data-act="close" title="Close (Esc)">${svg(ICON.close, 15)}</button>
         </div>
       </nav>
-      <div class="lcf-hint">Scroll or drag to browse · click a cover to flip it · right-click a song for its album · Esc to close</div>
+      <div class="lcf-hint">Scroll or drag to browse · click a cover to flip it · double-click a song to queue it · right-click a song for its album · Esc to close</div>
       <div class="lcf-jump"></div>
       <section class="lcf-info">
         <div class="lcf-title">&nbsp;</div>
@@ -1571,9 +1571,26 @@
     go(target + clamp(v * 0.2, -40, 40));
   }
 
+  // Queue view: double-click a cover to add that song to the queue. A single click waits a beat
+  // (to see if a second click follows) before playing. The first click may slide a side cover to
+  // the centre, so a quick second click always means "the cover from the first click".
+  let lastCardTap = { i: -1, t: 0 }, cardTapTimer = 0;
   function tapCard(i) {
+    if (settings.source === "queue") {
+      const now = performance.now();
+      clearTimeout(cardTapTimer);
+      if (lastCardTap.i >= 0 && now - lastCardTap.t < 320) {
+        const it = list[lastCardTap.i];
+        lastCardTap = { i: -1, t: 0 };
+        if (it) queueUris([it.uri], it.name);
+        return;
+      }
+      lastCardTap = { i, t: now };
+      if (i !== Math.round(target)) { go(i); return; }
+      cardTapTimer = setTimeout(() => playItem(list[i]), 280);
+      return;
+    }
     if (i !== Math.round(target)) { go(i); return; }
-    if (settings.source === "queue") { playItem(list[i]); return; }
     if (flipIdx === i && flipTarget === 1) unflip();
     else flipOpen(i);
   }
