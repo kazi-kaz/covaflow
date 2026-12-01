@@ -38,6 +38,8 @@ project = {
             "follow": {"order": 2, "text": "Drift back to what's playing when idle", "type": "bool", "value": True},
             "showchrome": {"order": 3, "text": "Show tabs and player bar", "type": "bool", "value": True},
             "reflections": {"order": 4, "text": "Reflections", "type": "bool", "value": True},
+            "topoffset": {"order": 5, "text": "Top offset (for a bar at the top of the screen)", "type": "slider",
+                          "value": 0, "min": 0, "max": 150, "step": 2},
         },
     },
 }

@@ -102,7 +102,7 @@ svg{display:block}
 .row-d{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
 
 /* top */
-.top{position:fixed;left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);top:calc(var(--st) + 6px);z-index:5;height:40px;
+.top{position:fixed;left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);top:calc(var(--st) + 6px + var(--wt, 0px));z-index:5;height:40px;
   display:flex;align-items:center;justify-content:center;transition:opacity .4s,transform .5s var(--ease)}
 .top-l,.top-r{position:absolute;top:2px;display:flex;align-items:center;gap:4px}
 .top-l{left:0}.top-r{right:0}
@@ -146,7 +146,7 @@ svg{display:block}
 
 /* ---------- landscape (the main way to use it) ---------- */
 .back-side{display:flex;flex-direction:column}
-.short .top{height:34px;top:calc(var(--st) + 4px)}
+.short .top{height:34px;top:calc(var(--st) + 4px + var(--wt, 0px))}
 .short .top-l,.short .top-r{top:-1px}
 .short .tabs button{padding:9px 0}
 .short .tab-line{bottom:4px}
@@ -479,14 +479,39 @@ function queueItem(t, offset) {
   };
 }
 
+// The left side of the queue: the songs that came right before this one in the album or
+// playlist being played. Only when shuffle is off (otherwise there's no meaningful "before"),
+// and only when Spotify lets us read that album/playlist.
+const QUEUE_PREV = 15;
+async function contextBefore(st) {
+  const cur = st?.item, ctx = st?.context?.uri;
+  if (!cur?.uri || !ctx || st.shuffle_state || st.smart_shuffle) return [];
+  const kind = typeOf(ctx);
+  if (kind !== "album" && kind !== "playlist") return [];
+  let tracks;
+  try { tracks = await getTracks({ uri: ctx, id: idOf(ctx), kind, own: true }); } catch { return []; }
+  const at = tracks.findIndex((t) => t.uri === cur.uri);
+  if (at <= 0) return [];
+  return tracks.slice(Math.max(0, at - QUEUE_PREV), at).map((t, i, arr) => ({
+    uri: t.uri, kind: "track", offset: i - arr.length, ctx, name: t.name, sub: t.artist,
+    img: kind === "album" ? pickImage(cur.album?.images) : t.img,
+    album: kind === "album" ? ctx : t.album, albumName: kind === "album" ? cur.album?.name || "" : t.albumName,
+    albumArtist: kind === "album" ? artistNames(cur.album?.artists) : t.albumArtist,
+    albumYear: kind === "album" ? (cur.album?.release_date || "").slice(0, 4) : t.albumYear, year: "",
+  }));
+}
+
 async function loadQueue() {
-  const [q, rec] = await Promise.all([
+  const [q, st] = await Promise.all([
     api("/me/player/queue"),
-    api("/me/player/recently-played", { query: { limit: 20 } }).catch(() => null),
+    api("/me/player", { query: { additional_types: "episode" } }).catch(() => ps),
   ]);
+  if (st) { ps = st; psAt = performance.now(); }
   const out = [];
-  const prev = (rec?.items || []).map((x) => x.track).filter(Boolean).reverse();
-  prev.forEach((t, i) => out.push(queueItem(t, i - prev.length)));
+  if (q?.currently_playing) {
+    const same = st?.item?.uri === q.currently_playing.uri;
+    (same ? await contextBefore(st) : []).forEach((x) => out.push(x));
+  }
   if (q?.currently_playing) out.push(queueItem(q.currently_playing, 0));
   (q?.queue || []).forEach((t, i) => out.push(queueItem(t, i + 1)));
   return out.filter(Boolean).map((x, i) => Object.assign(x, { order: i, kName: keyOf(x.name), kSub: keyOf(x.sub) }));
@@ -646,7 +671,7 @@ async function playItem(it, opts = {}) {
   if (!it) return;
   if (it.offset !== undefined) {
     if (it.offset === 0) return player.toggle();
-    if (it.offset < 0) return player.play({ uris: [it.uri] });
+    if (it.offset < 0) return player.play(it.ctx ? { context_uri: it.ctx, offset: { uri: it.uri } } : { uris: [it.uri] });
     toast(it.offset === 1 ? "Skipping ahead…" : `Skipping ${it.offset} songs ahead…`);
     for (let i = 0; i < it.offset; i++) {
       if (!(await cmd("POST", "/me/player/next", { silent: i > 0 }))) break;
@@ -822,7 +847,7 @@ function onCenter() {
   ui.title.textContent = it.name;
   ui.sub.textContent = [it.sub, it.year].filter(Boolean).join("  ·  ") || " ";
   ui.count.textContent = settings.source === "queue"
-    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : `Played`
+    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : `Earlier in this ${typeOf(it.ctx) || "list"}`
     : `${centerIdx + 1} / ${list.length}`;
   updatePlayButton();
   clearTimeout(bgTimer);
@@ -1481,6 +1506,7 @@ if (WALL) {
       if (p.startview && !wallCfg.started) { settings.source = p.startview.value; syncChrome(); }
       if (p.reflections) { settings.reflections = !!p.reflections.value; syncChrome(); }
       if (p.follow) wallCfg.follow = !!p.follow.value;
+      if (p.topoffset) { app.style.setProperty("--wt", (+p.topoffset.value || 0) + "px"); if (wallCfg.started) geometry(); }
       if (p.showchrome) { app.classList.toggle("bare", !p.showchrome.value); if (wallCfg.started) geometry(); }
       if (p.pairingcode) applyCode(p.pairingcode.value);
     },

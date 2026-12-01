@@ -17,7 +17,7 @@ Cover Flow for your Spotify library, as a home-screen web app. Browse your saved
 - Swipe or drag to browse; tap a side cover to bring it to the centre
 - Tap the centre cover to flip it; tap a song to play from there; Play / Shuffle for the whole album or playlist
 - **Double-tap a song** (a Queue cover, or a song in one of your playlists) to flip to its whole album. The ‹ arrow goes back to the playlist.
-- Queue tab: recently played on the left, now playing in the middle, up next on the right. Tap an upcoming track to skip ahead to it.
+- Queue tab: now playing in the middle, up next on the right. With shuffle off, the left side shows the songs just before this one in the same album or playlist (tap one to play from there). Tap an upcoming track to skip ahead to it.
 - Built for landscape: turn the phone sideways for big covers and a two-column flip side (portrait still works)
 - Sort (top right) cycles Recent → Title → Artist
 - Sliders icon (top right): reflections on/off, log out, change Client ID
@@ -44,6 +44,6 @@ How it behaves as a wallpaper:
 - It stops completely while a game or fullscreen app covers the desktop
 - Leave it alone for about 45 seconds and it flips back and glides to whatever's playing (turn off with *Drift back to what's playing when idle*)
 - Click and drag on an empty bit of desktop to browse; hiding desktop icons (Wallpaper Engine has a hotkey for this) makes it easier
-- Settings: start view (Queue / Albums / Playlists), hide the tabs and player bar for a clean look, reflections on/off
+- Settings: start view (Queue / Albums / Playlists), hide the tabs and player bar for a clean look, reflections on/off, and a top offset to clear a bar at the top of the screen
 
 After changing `index.html`, run `python3 tools/build-wallpaper.py` to refresh `wallpaper/`.

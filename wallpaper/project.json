@@ -53,6 +53,15 @@
         "text": "Reflections",
         "type": "bool",
         "value": true
+      },
+      "topoffset": {
+        "order": 5,
+        "text": "Top offset (for a bar at the top of the screen)",
+        "type": "slider",
+        "value": 0,
+        "min": 0,
+        "max": 150,
+        "step": 2
       }
     }
   }
