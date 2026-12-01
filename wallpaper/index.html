@@ -1,0 +1,1519 @@
+<!doctype html>
+<html lang="en" data-mode="wallpaper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CovaFlow">
+<meta name="theme-color" content="#050507">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>CovaFlow</title>
+<style>
+:root{--size:260px;--cy:380px;--back-w:400px;--back-h:520px;--info-top:540px;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+  --dim:rgba(255,255,255,.56);--faint:rgba(255,255,255,.34);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  --ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#050507;color:#fff;overflow:hidden;overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{position:fixed;inset:0}
+button{all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:1px solid rgba(255,255,255,.7);outline-offset:3px}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+
+/* backdrop */
+.bg{position:fixed;inset:0;overflow:hidden;background:#050507}
+.bg canvas{position:absolute;inset:-12%;width:124%;height:124%;opacity:0;transition:opacity 1.2s ease}
+.bg canvas.on{opacity:1}
+.bg-tint{position:absolute;inset:0;background:
+  radial-gradient(120% 75% at 50% 40%,rgba(0,0,0,.05) 0,rgba(0,0,0,.42) 58%,rgba(0,0,0,.86) 100%),
+  linear-gradient(180deg,rgba(0,0,0,.5),transparent 18%,transparent 58%,rgba(0,0,0,.72))}
+
+/* stage + covers */
+.stage{position:fixed;inset:0;z-index:2;perspective:calc(var(--size) * 3);perspective-origin:50% var(--cy);touch-action:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)}
+.card{position:absolute;left:50%;top:var(--cy);width:var(--size);height:var(--size);
+  margin:calc(var(--size) / -2) 0 0 calc(var(--size) / -2);will-change:transform;transform-style:preserve-3d;--shade:0}
+.flip{position:absolute;inset:0;transform-style:preserve-3d}
+.front{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:#111;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+  box-shadow:0 calc(var(--size) * .06) calc(var(--size) * .12) calc(var(--size) * -.04) rgba(0,0,0,.85)}
+.reflect .front{-webkit-box-reflect:below 2px linear-gradient(transparent 64%,rgba(255,255,255,.2))}
+.front img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease;pointer-events:none;-webkit-user-drag:none}
+.front img.ok{opacity:1}
+.ph{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--size) * .3);font-weight:300;color:rgba(255,255,255,.7)}
+.shade{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,var(--shade));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.badge{position:absolute;left:8px;bottom:8px;display:none;transform:translateZ(1px);-webkit-backface-visibility:hidden;backface-visibility:hidden;gap:2px;align-items:flex-end;width:22px;height:22px;padding:5px;border-radius:3px;background:rgba(0,0,0,.6)}
+.card.playing .badge{display:flex}
+.badge i,.row-eq b{display:block;flex:1;height:100%;background:#fff;transform-origin:bottom;animation:eq .9s ease-in-out infinite}
+.badge i:nth-child(2),.row-eq b:nth-child(2){animation-delay:-.35s}
+.badge i:nth-child(3),.row-eq b:nth-child(3){animation-delay:-.65s}
+.paused .badge i,.row-paused .row-eq b{animation-play-state:paused}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+
+/* back of the cover */
+.back{position:absolute;left:50%;top:50%;width:var(--back-w);height:var(--back-h);
+  margin:calc(var(--back-h) / -2) 0 0 calc(var(--back-w) / -2);transform:rotateY(180deg);
+  -webkit-backface-visibility:hidden;backface-visibility:hidden;display:flex;flex-direction:column;border-radius:6px;overflow:hidden;
+  background:linear-gradient(180deg,#18181c,#0c0c0f);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.7)}
+.back-head{display:flex;align-items:center;gap:14px;padding:18px 12px 0 18px}
+.back-art{flex:none;width:58px;height:58px;border-radius:2px;overflow:hidden;background:#222;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.back-art img{width:100%;height:100%;object-fit:cover;display:block}
+.back-meta{flex:1;min-width:0}
+.kind{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+.back-title{font-size:18px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back-sub{margin-top:2px;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back-btns{display:flex;align-items:center;gap:10px;padding:14px 18px 12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 15px;border-radius:16px;font-size:13px;font-weight:600;
+  color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.btn:active{background:rgba(255,255,255,.1)}
+.btn.solid{background:#fff;color:#000;box-shadow:none}
+.btn.solid:active{background:#ddd}
+.stats{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.back-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:4px 6px 10px}
+.back-list::-webkit-scrollbar{width:6px}
+.back-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:3px}
+.back-msg{display:grid;place-items:center;height:100%;padding:24px;font-size:13px;line-height:1.5;color:var(--dim);text-align:center}
+.disc{padding:14px 12px 6px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:4px;color:rgba(255,255,255,.84)}
+.row{touch-action:manipulation}
+.row:active,.row.sel{background:rgba(255,255,255,.08)}
+.backup{margin:0 -6px 0 -10px}
+.short .back-head .backup{position:absolute;left:6px;top:8px;margin:0}
+.short .back-side:has(.backup) .back-art{margin-left:28px}
+@media (hover:hover){.row:hover{background:rgba(255,255,255,.06);cursor:pointer}}
+.row-n{display:grid;place-items:center;height:16px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.row-n em{font-style:normal}
+.row-eq{display:none;gap:2px;align-items:flex-end;width:12px;height:12px}
+.row.cur{color:#fff}
+.row.cur .row-n em{display:none}
+.row.cur .row-eq{display:flex}
+.row.cur .row-name{font-weight:600}
+.row-t{min-width:0;display:flex;flex-direction:column}
+.row-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-artist{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-d{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+
+/* top */
+.top{position:fixed;left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);top:calc(var(--st) + 6px);z-index:5;height:40px;
+  display:flex;align-items:center;justify-content:center;transition:opacity .4s,transform .5s var(--ease)}
+.top-l,.top-r{position:absolute;top:2px;display:flex;align-items:center;gap:4px}
+.top-l{left:0}.top-r{right:0}
+.count{padding-left:4px;font-size:11px;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--faint);white-space:nowrap}
+.tabs{position:relative;display:flex;gap:24px}
+.tabs button{padding:11px 0;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);transition:color .2s}
+.tabs button.on{color:#fff}
+.tab-line{position:absolute;bottom:5px;left:0;width:0;height:1px;background:#fff;transition:left .45s var(--ease),width .45s var(--ease)}
+.ib{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--dim)}
+.ib:active{background:rgba(255,255,255,.1);color:#fff}
+@media (hover:hover){.ib:hover{color:#fff;background:rgba(255,255,255,.08)}}
+
+/* title under the cover */
+.info{position:fixed;left:50%;top:var(--info-top);z-index:5;width:min(560px,88vw);transform:translateX(-50%);text-align:center;transition:opacity .2s}
+.title{font-size:20px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+.sub{margin-top:4px;font-size:13.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:flex;justify-content:center;gap:6px;margin-top:12px}
+.tb{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.tb:active{color:#fff}
+@media (hover:hover){.tb:hover{color:#fff}}
+.q .coll-only,.q .sort-btn{display:none}
+.empty .info{visibility:hidden}
+@media (max-width:480px){.count{display:none}}
+
+/* player */
+.player{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 calc(var(--sr) + 14px) var(--sb) calc(var(--sl) + 14px);height:calc(64px + var(--sb));
+  display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.pbar{position:absolute;left:0;right:0;top:-8px;height:16px;touch-action:none;cursor:pointer}
+.pbar::before{content:"";position:absolute;left:0;right:0;top:8px;height:1px;background:rgba(255,255,255,.1)}
+.pfill{position:absolute;left:0;top:8px;width:0;height:1px;background:rgba(255,255,255,.75)}
+.mp-art{flex:none;width:42px;height:42px;border-radius:3px;object-fit:cover;background:rgba(255,255,255,.06)}
+.mp-text{flex:1;min-width:0}
+.mp-title{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-artist{margin-top:2px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-ctrl{display:flex;align-items:center;gap:6px}
+.mp-ctrl .ib{color:rgba(255,255,255,.8)}
+.mp-ctrl .play{width:38px;height:38px;background:#fff;color:#000}
+.mp-ctrl .play:active{background:#ddd;color:#000}
+.mp-time{display:none;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;margin-left:8px}
+@media (min-width:700px){.mp-time{display:block}}
+
+/* ---------- landscape (the main way to use it) ---------- */
+.back-side{display:flex;flex-direction:column}
+.short .top{height:34px;top:calc(var(--st) + 4px)}
+.short .top-l,.short .top-r{top:-1px}
+.short .tabs button{padding:9px 0}
+.short .tab-line{bottom:4px}
+.short .info{width:min(560px,60vw)}
+.short .title{font-size:clamp(18px,1.9vh,30px)}
+.short .sub{font-size:clamp(13px,1.35vh,20px)}
+.bare .top,.bare .player{display:none}
+.wall [data-act="settings"]{display:none}
+.short .sub{font-size:13px;margin-top:2px}
+.short .actions{display:none}
+.short .player{height:calc(52px + var(--sb));gap:14px;background:linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,.25));
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+.short .pbar::before{background:rgba(255,255,255,.08)}
+.short .mp-art{width:34px;height:34px}
+.short .mp-text{flex:0 1 auto;max-width:42vw}
+.short .mp-ctrl{margin-left:auto}
+.short .mp-ctrl .play{width:34px;height:34px}
+.short .mp-time{display:block}
+.short .toast{bottom:calc(var(--sb) + 64px)}
+/* flip side: artwork + buttons on the left, songs on the right */
+.short .back{flex-direction:row}
+.short .back-side{flex:none;width:38%;padding:16px 16px 14px;border-right:1px solid rgba(255,255,255,.07);position:relative}
+.short .back-head{flex-direction:column;align-items:stretch;gap:12px;padding:0}
+.short .back-art{width:min(calc(100% - 76px),calc(var(--back-h) - 200px));height:auto;aspect-ratio:1}
+.short .back-head .ib{position:absolute;top:8px}
+.short .back-head .ib[data-act="open"]{right:44px}
+.short .back-head .ib[data-act="unflip"]{right:8px}
+.short .back-btns{flex-wrap:wrap;padding:12px 0 0;border:0;margin-top:auto}
+.short .stats{width:100%;margin:8px 0 0}
+.short .back-meta{flex:none}
+.short .back-list{padding:8px 8px 10px}
+
+/* overlays */
+.status{position:fixed;left:50%;top:var(--cy);z-index:4;display:none;flex-direction:column;align-items:center;gap:14px;width:min(360px,84vw);
+  transform:translate(-50%,-50%);text-align:center;font-size:14px;line-height:1.45;color:rgba(255,255,255,.72)}
+.status.show{display:flex}
+.small{font-size:12px;color:var(--faint);word-break:break-word}
+.spinner{display:inline-block;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.15);border-top-color:rgba(255,255,255,.8);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 84px);z-index:20;max-width:86vw;padding:10px 16px;border-radius:8px;background:rgba(20,20,24,.95);
+  box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5);font-size:13px;line-height:1.4;text-align:center;
+  opacity:0;transform:translate(-50%,8px);transition:opacity .2s,transform .3s var(--ease);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sheet-wrap{position:fixed;inset:0;z-index:30;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5)}
+.sheet-wrap.show{display:flex}
+.sheet{width:min(480px,100%);padding:22px 22px calc(var(--sb) + 22px);border-radius:14px 14px 0 0;background:#141417;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08);animation:up .35s var(--ease)}
+@media (min-width:700px){.sheet-wrap{align-items:center}.sheet{border-radius:12px;padding-bottom:22px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet h2{margin:0 0 8px;font-size:17px;font-weight:600}
+.sheet p{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--dim)}
+.sheet .btns{display:flex;flex-wrap:wrap;gap:10px}
+.sheet .opt{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}
+.sheet .opt:last-of-type{border-bottom:0}
+.sheet .opt span{color:var(--dim)}
+
+/* gate (setup / login) */
+.gate{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:calc(var(--st) + 24px) 24px calc(var(--sb) + 24px);
+  background:radial-gradient(90% 60% at 50% 30%,#1a1a22,#050507)}
+.gate.show{display:flex}
+.gate-box{width:min(420px,100%)}
+.logo{display:flex;gap:6px;align-items:center;justify-content:center;height:70px;margin-bottom:22px;perspective:300px}
+.logo i{display:block;width:34px;height:46px;border-radius:2px;background:linear-gradient(135deg,#4a4a5a,#22222a)}
+.logo i:nth-child(1){transform:rotateY(55deg)}
+.logo i:nth-child(2){width:56px;height:62px;background:linear-gradient(135deg,#e6e6ee,#8a8a98)}
+.logo i:nth-child(3){transform:rotateY(-55deg)}
+.gate h1{margin:0 0 6px;text-align:center;font-size:24px;font-weight:600;letter-spacing:-.02em}
+.gate .lead{margin:0 0 26px;text-align:center;font-size:14px;color:var(--dim)}
+.gate label{display:block;margin:18px 0 8px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.gate input{width:100%;height:44px;padding:0 14px;border:0;border-radius:8px;outline:0;background:rgba(255,255,255,.07);color:#fff;font:15px ui-monospace,SFMono-Regular,Menlo,monospace;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);user-select:text;-webkit-user-select:text}
+.gate input:focus{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+.copy{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:8px;background:rgba(255,255,255,.05);font:13px ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:var(--dim);word-break:break-all;user-select:text;-webkit-user-select:text}
+.copy button{flex:none;margin-left:auto;font:600 11px -apple-system,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff}
+.gate .go{display:flex;justify-content:center;width:100%;height:46px;margin-top:26px;border-radius:23px;background:#fff;color:#000;font-size:15px;font-weight:600;align-items:center}
+.gate .go:active{background:#ddd}
+.gate .err{margin-top:14px;font-size:13px;color:#ff8a8a;text-align:center;min-height:1em}
+.gate .fine{margin-top:18px;font-size:12px;line-height:1.5;color:var(--faint);text-align:center}
+</style>
+</head>
+<body>
+<div id="app" class="reflect empty">
+  <div class="bg"><canvas></canvas><canvas></canvas><div class="bg-tint"></div></div>
+  <div class="stage"></div>
+  <div class="status"></div>
+
+  <nav class="top">
+    <div class="top-l"><button class="ib" data-act="refresh" aria-label="Reload"></button><span class="count"></span></div>
+    <div class="tabs">
+      <button data-src="albums">Albums</button><button data-src="playlists">Playlists</button><button data-src="queue">Queue</button>
+      <i class="tab-line"></i>
+    </div>
+    <div class="top-r"><button class="ib sort-btn" data-act="sort" aria-label="Sort"></button><button class="ib" data-act="settings" aria-label="Settings"></button></div>
+  </nav>
+
+  <section class="info">
+    <div class="title">&nbsp;</div>
+    <div class="sub">&nbsp;</div>
+    <div class="actions">
+      <button class="tb" data-act="play"></button>
+      <button class="tb coll-only" data-act="shuffle"></button>
+      <button class="tb" data-act="open"></button>
+    </div>
+  </section>
+
+  <footer class="player">
+    <div class="pbar"><div class="pfill"></div></div>
+    <img class="mp-art" alt="" draggable="false">
+    <div class="mp-text"><div class="mp-title">Nothing playing</div><div class="mp-artist">&nbsp;</div></div>
+    <div class="mp-ctrl">
+      <button class="ib" data-act="prev" aria-label="Previous"></button>
+      <button class="ib play" data-act="toggle" aria-label="Play or pause"></button>
+      <button class="ib" data-act="next" aria-label="Next"></button>
+    </div>
+    <div class="mp-time"></div>
+  </footer>
+
+  <div class="toast"></div>
+  <div class="sheet-wrap"><div class="sheet"></div></div>
+</div>
+
+<div class="gate"><div class="gate-box"></div></div>
+
+<script>
+(() => {
+"use strict";
+
+/* ==================================================================
+ * Basics
+ * ================================================================== */
+const API = "https://api.spotify.com/v1";
+// Wallpaper Engine build: the copy in wallpaper/ has <html data-mode="wallpaper">.
+const WALL = document.documentElement.dataset.mode === "wallpaper";
+const SCOPES = [
+  "user-library-read", "playlist-read-private", "playlist-read-collaborative",
+  "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "user-read-recently-played",
+].join(" ");
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("covaflow:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("covaflow:" + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem("covaflow:" + k); } catch {} },
+};
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const keyOf = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^(the|a|an)\s+/, "").trim();
+const fmt = (ms) => { const s = Math.max(0, Math.floor((ms || 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const fmtLong = (ms) => { const m = Math.round((ms || 0) / 60000); return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`; };
+const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
+const idOf = (uri) => String(uri || "").split(":").pop();
+const typeOf = (uri) => String(uri || "").split(":")[1] || "";
+const pickImage = (imgs) => {
+  if (!imgs?.length) return null;
+  const s = imgs.slice().sort((a, b) => (b.width || 0) - (a.width || 0));
+  return (s.find((i) => i.width && i.width <= 640) || s[0]).url;
+};
+const artistNames = (a) => (a || []).map((x) => x?.name).filter(Boolean).join(", ");
+
+const svg = (p, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true">${p}</svg>`;
+const LINE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ICON = {
+  play: '<path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.4-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z"/>',
+  pause: '<rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/>',
+  prev: '<rect x="5" y="5" width="2.2" height="14" rx="1"/><path d="M19 6.2v11.6a.9.9 0 0 1-1.4.74l-8.3-5.8a.9.9 0 0 1 0-1.48l8.3-5.8A.9.9 0 0 1 19 6.2z"/>',
+  next: '<rect x="16.8" y="5" width="2.2" height="14" rx="1"/><path d="M5 6.2v11.6a.9.9 0 0 0 1.4.74l8.3-5.8a.9.9 0 0 0 0-1.48l-8.3-5.8A.9.9 0 0 0 5 6.2z"/>',
+  open: `<path ${LINE} d="M9 6h9v9M18 6 6.5 17.5"/>`,
+  refresh: `<path ${LINE} d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6"/>`,
+  shuffle: `<path ${LINE} d="M3.5 7h3c2.2 0 3.3 1 4.4 2.8l2.2 4.4c1.1 1.8 2.2 2.8 4.4 2.8h2.9M17.5 14l3 3-3 3M3.5 17h3c1.3 0 2.2-.4 2.9-1M14 8c.8-.7 1.7-1 3-1h3.4M17.5 4l3 3-3 3"/>`,
+  chevron: `<path ${LINE} d="M14.5 6 8.5 12l6 6"/>`,
+  flipBack: `<path ${LINE} d="M4.5 12a7.5 7.5 0 0 1 13.2-4.9M19.5 12a7.5 7.5 0 0 1-13.2 4.9M18 3.5v4h-4M6 20.5v-4h4"/>`,
+  sort: `<path ${LINE} d="M4 7h9M4 12h6M4 17h3.5M17 5.5v13m0 0-3-3m3 3 3-3"/>`,
+  gear: `<path ${LINE} d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle ${LINE} cx="16" cy="7" r="2"/><circle ${LINE} cx="8" cy="17" r="2"/>`,
+};
+
+const settings = Object.assign({ source: "albums", sort: "recent", reflections: true }, LS.get("settings", {}));
+if (!["albums", "playlists", "queue"].includes(settings.source)) settings.source = "albums";
+const saveSettings = () => LS.set("settings", settings);
+
+/* ==================================================================
+ * Auth (Authorization Code with PKCE; no secret needed)
+ * ================================================================== */
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function login() {
+  const clientId = LS.get("clientId");
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = b64url(crypto.getRandomValues(new Uint8Array(12)));
+  LS.set("pkce", { verifier, state });
+  const p = new URLSearchParams({
+    response_type: "code", client_id: clientId, scope: SCOPES, redirect_uri: redirectUri(),
+    code_challenge_method: "S256", code_challenge: challenge, state,
+  });
+  location.href = "https://accounts.spotify.com/authorize?" + p;
+}
+
+async function handleRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("code") && !q.has("error")) return;
+  history.replaceState(null, "", redirectUri());
+  if (q.has("error")) throw new Error(q.get("error") === "access_denied" ? "Login was cancelled." : "Spotify said: " + q.get("error"));
+  const pk = LS.get("pkce");
+  if (!pk || pk.state !== q.get("state")) throw new Error("Login got mixed up. Please try again.");
+  const tok = await tokenRequest({
+    grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri(),
+    client_id: LS.get("clientId"), code_verifier: pk.verifier,
+  }, !LS.get("pairing"));
+  LS.del("pkce");
+  return tok;
+}
+
+async function tokenRequest(body, save = true) {
+  const r = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.error || "Token error " + r.status);
+  const tok = { access: j.access_token, refresh: j.refresh_token || LS.get("token")?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 };
+  if (save) LS.set("token", tok);
+  return tok;
+}
+
+let refreshing = null;
+async function accessToken(force) {
+  let t = LS.get("token");
+  if (!t) throw authError();
+  if (force || Date.now() > t.exp) {
+    refreshing ||= tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh, client_id: LS.get("clientId") })
+      .finally(() => (refreshing = null));
+    try { t = await refreshing; }
+    catch {
+      // Another wallpaper instance (second monitor) may have just rotated the token.
+      const latest = LS.get("token");
+      if (latest && latest.refresh !== t.refresh) return accessToken();
+      LS.del("token");
+      throw authError();
+    }
+  }
+  return t.access;
+}
+function authError() { const e = new Error("Not logged in"); e.auth = true; return e; }
+
+async function api(path, { method = "GET", body, query, retry = true } = {}) {
+  const url = path.startsWith("http") ? path : API + path + (query ? "?" + new URLSearchParams(query) : "");
+  const r = await fetch(url, {
+    method,
+    headers: { Authorization: "Bearer " + (await accessToken()), ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401 && retry) { await accessToken(true); return api(path, { method, body, query, retry: false }); }
+  if (r.status === 429 && retry) {
+    await sleep(Math.min(+r.headers.get("Retry-After") || 2, 10) * 1000);
+    return api(path, { method, body, query, retry: false });
+  }
+  const text = await r.text();
+  let j = null;
+  try { j = text ? JSON.parse(text) : null; } catch {}
+  if (!r.ok) {
+    const e = new Error(j?.error?.message || `Spotify error ${r.status}`);
+    e.status = r.status;
+    e.reason = j?.error?.reason;
+    if (r.status === 401) e.auth = true;
+    throw e;
+  }
+  return j;
+}
+
+async function paged(path, query, max = 5000) {
+  const out = [];
+  let url = API + path + "?" + new URLSearchParams(query);
+  while (url && out.length < max) {
+    const j = await api(url);
+    out.push(...(j?.items || []));
+    url = j?.next;
+  }
+  return out;
+}
+
+/* ==================================================================
+ * Library data
+ * ================================================================== */
+let me = null;
+const albumTrackSeed = new Map();
+const cache = {};
+
+function finalize(list) {
+  const seen = new Set(), out = [];
+  for (const x of list) {
+    if (!x || seen.has(x.uri)) continue;
+    seen.add(x.uri);
+    x.order = out.length;
+    x.kName = keyOf(x.name);
+    x.kSub = keyOf(x.sub);
+    out.push(x);
+  }
+  return out;
+}
+
+async function loadAlbums() {
+  const raw = await paged("/me/albums", { limit: 50 });
+  return finalize(raw.map((it) => {
+    const a = it?.album;
+    if (!a?.uri) return null;
+    if (a.tracks?.items) albumTrackSeed.set(a.uri, a.tracks);
+    return { uri: a.uri, id: a.id, kind: "album", name: a.name, sub: artistNames(a.artists), img: pickImage(a.images), year: (a.release_date || "").slice(0, 4) };
+  }));
+}
+
+async function loadPlaylists() {
+  if (!me) me = await api("/me");
+  const raw = await paged("/me/playlists", { limit: 50 });
+  return finalize(raw.map((p) => p?.uri ? {
+    uri: p.uri, id: p.id, kind: "playlist", name: p.name, sub: p.owner?.display_name || p.owner?.id || "",
+    img: pickImage(p.images), year: "", own: p.owner?.id === me?.id || !!p.collaborative,
+  } : null));
+}
+
+function queueItem(t, offset) {
+  if (!t?.uri) return null;
+  const ep = t.type === "episode";
+  return {
+    uri: t.uri, id: t.id, kind: "track", offset, name: t.name || "Unknown",
+    sub: ep ? t.show?.name || "" : artistNames(t.artists),
+    img: pickImage(t.album?.images || t.images || t.show?.images), album: t.album?.uri || t.show?.uri || "", year: "",
+    albumName: t.album?.name || "", albumArtist: artistNames(t.album?.artists), albumYear: (t.album?.release_date || "").slice(0, 4),
+  };
+}
+
+async function loadQueue() {
+  const [q, rec] = await Promise.all([
+    api("/me/player/queue"),
+    api("/me/player/recently-played", { query: { limit: 20 } }).catch(() => null),
+  ]);
+  const out = [];
+  const prev = (rec?.items || []).map((x) => x.track).filter(Boolean).reverse();
+  prev.forEach((t, i) => out.push(queueItem(t, i - prev.length)));
+  if (q?.currently_playing) out.push(queueItem(q.currently_playing, 0));
+  (q?.queue || []).forEach((t, i) => out.push(queueItem(t, i + 1)));
+  return out.filter(Boolean).map((x, i) => Object.assign(x, { order: i, kName: keyOf(x.name), kSub: keyOf(x.sub) }));
+}
+
+async function loadSource(source, force) {
+  if (source === "queue") return loadQueue();
+  const c = cache[source];
+  if (!force && c && Date.now() - c.t < 10 * 60 * 1000) return c.items;
+  const items = source === "playlists" ? await loadPlaylists() : await loadAlbums();
+  cache[source] = { items, t: Date.now() };
+  return items;
+}
+
+const SORTS = ["recent", "name", "artist"];
+const sortLabel = () => ({ recent: "Recent", name: "Title", artist: settings.source === "playlists" ? "Owner" : "Artist" }[settings.sort]);
+function sorted(list) {
+  const a = list.slice();
+  if (settings.source === "queue") return a;
+  if (settings.sort === "name") a.sort((x, y) => x.kName.localeCompare(y.kName));
+  else if (settings.sort === "artist") a.sort((x, y) => x.kSub.localeCompare(y.kSub) || (x.year || "").localeCompare(y.year || "") || x.kName.localeCompare(y.kName));
+  else a.sort((x, y) => x.order - y.order);
+  return a;
+}
+
+/* ---------- tracklists for the flipped cover ---------- */
+const trackCache = new Map();
+function trackRow(t) {
+  if (!t?.uri) return null;
+  return {
+    uri: t.uri, name: t.name || "Unknown",
+    artist: t.type === "episode" ? t.show?.name || "" : artistNames(t.artists),
+    ms: t.duration_ms || 0, num: t.track_number, disc: t.disc_number || 1,
+    album: t.album?.uri || "", albumName: t.album?.name || "", albumArtist: artistNames(t.album?.artists),
+    albumYear: (t.album?.release_date || "").slice(0, 4), img: pickImage(t.album?.images),
+  };
+}
+function getTracks(it) {
+  if (trackCache.has(it.uri)) return trackCache.get(it.uri);
+  const p = (async () => {
+    if (it.kind === "album") {
+      const seed = albumTrackSeed.get(it.uri);
+      let items = seed?.items || [];
+      if (!seed || seed.total > items.length) items = await paged(`/albums/${it.id || idOf(it.uri)}/tracks`, { limit: 50 });
+      return items.map(trackRow).filter(Boolean);
+    }
+    if (!it.own) {
+      const e = new Error("Spotify only lets apps like this read the songs in playlists you made. Play and Shuffle still work.");
+      e.soft = true;
+      throw e;
+    }
+    let items;
+    try { items = await paged(`/playlists/${it.id}/items`, { limit: 100 }, 2000); }
+    catch { items = await paged(`/playlists/${it.id}/tracks`, { limit: 100 }, 2000); }
+    return items.map((x) => trackRow(x?.item || x?.track)).filter(Boolean);
+  })();
+  trackCache.set(it.uri, p);
+  p.catch(() => trackCache.delete(it.uri));
+  return p;
+}
+
+/* ==================================================================
+ * Playback (remote-controls the Spotify app)
+ * ================================================================== */
+let ps = null, psAt = 0, lastItemUri = "", pollTimer = 0, soonTimers = [];
+let mediaOn = false, wallPaused = false, lastInput = 0;
+
+function nowPlaying() {
+  const it = ps?.item || {};
+  return {
+    uri: it.uri || "", album: it.album?.uri || "", context: ps?.context?.uri || "",
+    name: it.name || "", artist: it.type === "episode" ? it.show?.name || "" : artistNames(it.artists),
+    img: pickImage(it.album?.images || it.images), dur: it.duration_ms || 0,
+  };
+}
+const isPlaying = () => !!ps?.is_playing;
+const progress = () => (ps ? (ps.progress_ms || 0) + (ps.is_playing ? performance.now() - psAt : 0) : 0);
+
+async function pollPlayer() {
+  try {
+    ps = await api("/me/player", { query: { additional_types: "episode" } });
+    psAt = performance.now();
+  } catch (e) {
+    if (e.auth) return authLost();
+    return;
+  }
+  const uri = ps?.item?.uri || "";
+  const changed = uri !== lastItemUri;
+  lastItemUri = uri;
+  updatePlayer();
+  if (changed && settings.source === "queue") scheduleQueueRefresh(300);
+  if (changed && WALL) setTimeout(driftHome, 400);
+}
+function startPolling() {
+  clearInterval(pollTimer);
+  pollPlayer();
+  // As a wallpaper, Windows tells us when the song changes (see the media listeners at the bottom),
+  // so a slow safety poll is enough.
+  const every = WALL ? (mediaOn ? 30000 : 5000) : 3000;
+  pollTimer = setInterval(() => !wallPaused && document.visibilityState === "visible" && pollPlayer(), every);
+}
+function burstPoll() {
+  if (!LS.get("token") || wallPaused) return;
+  soonTimers.forEach(clearTimeout);
+  soonTimers = [setTimeout(pollPlayer, 350), setTimeout(pollPlayer, 1500), setTimeout(pollPlayer, 4000)];
+}
+function soonPoll() {
+  soonTimers.forEach(clearTimeout);
+  soonTimers = [setTimeout(pollPlayer, 450), setTimeout(pollPlayer, 1500)];
+}
+
+async function pickDevice() {
+  const d = await api("/me/player/devices").catch(() => null);
+  const list = d?.devices || [];
+  return list.find((x) => x.is_active) ||
+    list.find((x) => (WALL ? /computer/i : /smartphone/i).test(x.type)) || list[0] || null;
+}
+
+async function cmd(method, path, { body, query, silent } = {}) {
+  try {
+    await api(path, { method, body, query });
+    return true;
+  } catch (e) {
+    if (e.auth) { authLost(); return false; }
+    if (e.status === 404 || e.reason === "NO_ACTIVE_DEVICE") {
+      const dev = await pickDevice();
+      if (dev) {
+        try { await api(path, { method, body, query: { ...(query || {}), device_id: dev.id } }); return true; } catch {}
+      }
+      if (!silent) showNoDevice();
+      return false;
+    }
+    if (!silent) toast(e.reason === "PREMIUM_REQUIRED" ? "Playback control needs Spotify Premium." : e.message);
+    return false;
+  } finally {
+    soonPoll();
+  }
+}
+
+const player = {
+  toggle: () => (isPlaying() ? cmd("PUT", "/me/player/pause") : cmd("PUT", "/me/player/play")),
+  next: () => cmd("POST", "/me/player/next"),
+  prev: () => cmd("POST", "/me/player/previous"),
+  seek: (ms) => cmd("PUT", "/me/player/seek", { query: { position_ms: Math.round(ms) } }),
+  shuffle: (on) => cmd("PUT", "/me/player/shuffle", { query: { state: on }, silent: true }),
+  play: (body) => cmd("PUT", "/me/player/play", { body }),
+};
+
+function isItemPlaying(it) {
+  if (!it) return false;
+  if (it.offset !== undefined) return it.offset === 0;
+  const np = nowPlaying();
+  return it.kind === "album" ? np.album === it.uri : np.context === it.uri;
+}
+
+async function playItem(it, opts = {}) {
+  if (!it) return;
+  if (it.offset !== undefined) {
+    if (it.offset === 0) return player.toggle();
+    if (it.offset < 0) return player.play({ uris: [it.uri] });
+    toast(it.offset === 1 ? "Skipping ahead…" : `Skipping ${it.offset} songs ahead…`);
+    for (let i = 0; i < it.offset; i++) {
+      if (!(await cmd("POST", "/me/player/next", { silent: i > 0 }))) break;
+      await sleep(250);
+    }
+    return;
+  }
+  if (opts.shuffle == null && isItemPlaying(it)) return player.toggle();
+  const shuffle = !!opts.shuffle;
+  await player.shuffle(shuffle);
+  if ((await player.play({ context_uri: it.uri })) && shuffle) player.shuffle(true);
+}
+
+function playTrack(i) {
+  if (!backItem || !flipTracks?.[i]) return;
+  player.play({ context_uri: backItem.uri, offset: { position: i } });
+}
+
+function openInSpotify(it) {
+  if (!it) return;
+  const uri = it.offset !== undefined ? it.album || it.uri : it.uri;
+  if (WALL) { location.href = uri; return; } // hands the spotify: link to the desktop app
+  window.open(`https://open.spotify.com/${typeOf(uri)}/${idOf(uri)}`, "_blank");
+}
+
+/* ==================================================================
+ * Coverflow state
+ * ================================================================== */
+const app = $("#app"), stage = $(".stage"), statusBox = $(".status");
+const ui = {
+  info: $(".info"), title: $(".title"), sub: $(".sub"), count: $(".count"),
+  play: $('[data-act="play"]'), shuffle: $('[data-act="shuffle"]'), open: $('[data-act="open"]'),
+  tabs: $(".tabs"), tabLine: $(".tab-line"),
+  top: $(".top"), player: $(".player"),
+  mpArt: $(".mp-art"), mpTitle: $(".mp-title"), mpArtist: $(".mp-artist"), mpToggle: $('[data-act="toggle"]'),
+  pbar: $(".pbar"), pfill: $(".pfill"), mpTime: $(".mp-time"),
+};
+const [bgA, bgB] = document.querySelectorAll(".bg canvas");
+let bgFront = bgA, bgUrl = "";
+
+let raw = [], list = [];
+let pos = 0, vel = 0, target = 0, raf = 0, lastT = 0, centerIdx = -1;
+const cards = new Map();
+const G = { size: 260, center: 160, side: 40, depth: 220, angle: 68, drag: 70, R: 7, backW: 400, backH: 520, phone: true };
+let drag = null;
+let flip = 0, flipVel = 0, flipTarget = 0, flipIdx = -1, flipTracks = null, selRow = -1;
+let loadToken = 0, queueTimer = 0, bgTimer = 0, toastTimer = 0, snapTimer = 0;
+
+/* ---------- geometry ---------- */
+function geometry() {
+  const W = innerWidth, H = innerHeight;
+  const short = W > H; // landscape: the main layout (phone sideways, monitors, wallpaper)
+  app.classList.toggle("short", short);
+  // Big monitors (and the wallpaper): scale the bars up so they aren't tiny.
+  const z = short ? clamp(H / 820, 1, 1.9) : 1;
+  ui.top.style.zoom = ui.player.style.zoom = z === 1 ? "" : z.toFixed(3);
+  const bare = app.classList.contains("bare");
+  const topY = bare ? Math.max(24, H * 0.04) : ui.top.getBoundingClientRect().bottom;
+  const botY = bare ? H - Math.max(24, H * 0.05) : ui.player.getBoundingClientRect().top - (short ? 4 : 24);
+  const free = botY - topY;
+  const phone = W < 700;
+  const infoH = short ? 46 : 100;
+  const gap = short ? 12 : 24;
+  const size = Math.round(clamp(Math.min(W * (phone ? 0.56 : short ? 0.3 : 0.26), free - infoH - gap - (short ? 12 : 40)), 110, Math.max(430, H * 0.46)));
+  const block = size + gap + infoH;
+  const cy = Math.round(Math.max(topY + 10 + size / 2, topY + (free - block) / 2 + size / 2));
+  Object.assign(G, {
+    phone, size,
+    center: size * (phone ? 0.68 : 0.7), side: size * (phone ? 0.2 : 0.24),
+    depth: size * (phone ? 0.8 : 0.9), angle: phone ? 70 : 64, drag: Math.max(40, size * (phone ? 0.22 : 0.28)),
+  });
+  G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 3, 4, 16);
+  G.backW = short ? Math.round(Math.min(W - 140, Math.max(size * 3, 520), 820)) : Math.round(Math.min(W - 24, Math.max(size * 1.6, 460), 640));
+  G.backH = Math.round(Math.min(clamp(2 * Math.min(cy - topY - 6, botY - 2 - cy), size * 1.1, size * 2.4), G.backW * 0.72));
+  const s = app.style;
+  s.setProperty("--size", size + "px");
+  s.setProperty("--cy", cy + "px");
+  s.setProperty("--info-top", cy + size / 2 + gap + "px");
+  s.setProperty("--back-w", G.backW + "px");
+  s.setProperty("--back-h", G.backH + "px");
+  layout();
+}
+
+/* ---------- animation ---------- */
+function frame(now) {
+  let dt = Math.min(0.064, (now - lastT) / 1000);
+  lastT = now;
+  const k = drag && drag.moved ? 900 : 150, c = 2 * Math.sqrt(k);
+  const kf = 90, cf = 2 * Math.sqrt(kf);
+  while (dt > 0) {
+    const s = Math.min(dt, 1 / 240);
+    vel += (k * (target - pos) - c * vel) * s;
+    pos += vel * s;
+    flipVel += (kf * (flipTarget - flip) - cf * flipVel) * s;
+    flip += flipVel * s;
+    dt -= s;
+  }
+  if (!drag && Math.abs(target - pos) < 4e-4 && Math.abs(vel) < 4e-3) { pos = target; vel = 0; }
+  if (Math.abs(flipTarget - flip) < 1e-3 && Math.abs(flipVel) < 1e-2) { flip = flipTarget; flipVel = 0; }
+  layout();
+  if (flip === 0 && flipTarget === 0 && flipIdx >= 0) clearFlip();
+  raf = pos !== target || vel !== 0 || flip !== flipTarget || flipVel !== 0 || drag ? requestAnimationFrame(frame) : 0;
+}
+function kick() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
+function go(i) {
+  if (!list.length) return;
+  const t = clamp(Math.round(i), 0, list.length - 1);
+  if (flipIdx >= 0 && t !== flipIdx) unflip();
+  target = t;
+  kick();
+}
+
+function layout() {
+  const n = list.length;
+  if (!n) return;
+  const c = clamp(Math.round(pos), 0, n - 1);
+  const lo = Math.max(0, c - G.R), hi = Math.min(n - 1, c + G.R);
+  const spread = flip * Math.max(0, G.backW / 2 - G.size * (G.phone ? 0.3 : 0.42));
+  for (const [i, card] of cards) if ((i < lo || i > hi) && i !== flipIdx) { card.remove(); cards.delete(i); }
+  for (let i = lo; i <= hi; i++) {
+    let card = cards.get(i);
+    if (!card) { card = makeCard(i); cards.set(i, card); stage.appendChild(card); }
+    const d = i - pos, ad = Math.abs(d), t = clamp(d, -1, 1);
+    let x = ad <= 1 ? d * G.center : Math.sign(d) * (G.center + (ad - 1) * G.side);
+    if (i !== flipIdx) x += t * spread;
+    const z = -Math.min(ad, 1) * G.depth - Math.max(0, ad - 1) * G.size * 0.04;
+    const scale = 1 + (1 - Math.min(ad, 1)) * 0.04 * (1 - flip);
+    card.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${(-t * G.angle).toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+    card.style.zIndex = String(10000 - Math.round(ad * 100));
+    card.style.setProperty("--shade", Math.min(0.66, ad <= 1 ? ad * 0.4 : 0.4 + (ad - 1) * 0.05).toFixed(3));
+    if (i === flipIdx) card.firstChild.style.transform = `rotateY(${(flip * 180).toFixed(2)}deg)`;
+  }
+  ui.info.style.opacity = String(clamp(1 - flip * 1.6, 0, 1));
+  ui.info.style.pointerEvents = flip > 0.3 ? "none" : "";
+  if (c !== centerIdx) { centerIdx = c; onCenter(); }
+}
+
+function makeCard(i) {
+  const it = list[i];
+  const card = el("div", "card");
+  card.dataset.i = String(i);
+  const flipper = el("div", "flip"), front = el("div", "front");
+  if (it.img) {
+    const img = new Image();
+    img.decoding = "async"; img.draggable = false; img.alt = "";
+    img.onload = () => img.classList.add("ok");
+    img.onerror = () => { img.remove(); front.prepend(placeholder(it)); };
+    img.src = it.img;
+    front.appendChild(img);
+  } else front.appendChild(placeholder(it));
+  front.append(el("div", "shade"));
+  flipper.append(front, el("div", "badge", "<i></i><i></i><i></i>"));
+  card.appendChild(flipper);
+  if (isItemPlaying(it)) card.classList.add("playing");
+  return card;
+}
+function placeholder(it) {
+  const hue = hash(it.name) % 360, d = el("div", "ph");
+  d.style.background = `linear-gradient(135deg,hsl(${hue} 45% 42%),hsl(${(hue + 40) % 360} 50% 18%))`;
+  d.textContent = (it.name || "?").trim().charAt(0).toUpperCase();
+  return d;
+}
+function resetCards() {
+  flip = flipVel = flipTarget = 0; flipIdx = -1; flipTracks = null; selRow = -1; backItem = null; backStack = [];
+  for (const c of cards.values()) c.remove();
+  cards.clear();
+  centerIdx = -1;
+}
+
+function onCenter() {
+  const it = list[centerIdx];
+  if (!it) return;
+  ui.title.textContent = it.name;
+  ui.sub.textContent = [it.sub, it.year].filter(Boolean).join("  ·  ") || " ";
+  ui.count.textContent = settings.source === "queue"
+    ? it.offset === 0 ? "Now playing" : it.offset > 0 ? `Up next · ${it.offset}` : `Played`
+    : `${centerIdx + 1} / ${list.length}`;
+  updatePlayButton();
+  clearTimeout(bgTimer);
+  bgTimer = setTimeout(() => setBg(it.img), 140);
+}
+
+// Backdrop: blur the cover once into a small canvas (no live CSS blur while animating).
+function setBg(url) {
+  if (!url || url === bgUrl) return;
+  bgUrl = url;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    if (bgUrl !== url) return;
+    const next = bgFront === bgA ? bgB : bgA;
+    const W = 180, H = Math.max(60, Math.round((W * innerHeight) / Math.max(1, innerWidth)));
+    next.width = W; next.height = H;
+    const ctx = next.getContext("2d");
+    const cover = (c, w, h, src) => {
+      const s = Math.max(w / src.width, h / src.height);
+      c.drawImage(src, (w - src.width * s) / 2, (h - src.height * s) / 2, src.width * s, src.height * s);
+    };
+    if ("filter" in ctx) {
+      ctx.filter = "blur(9px) saturate(170%) brightness(62%)";
+      cover(ctx, W, H, img);
+      ctx.filter = "none";
+    } else {
+      // Safari without canvas filters: downsample hard, then scale back up smoothly.
+      const tiny = document.createElement("canvas");
+      tiny.width = 10; tiny.height = Math.max(4, Math.round((10 * H) / W));
+      cover(tiny.getContext("2d"), tiny.width, tiny.height, img);
+      const mid = document.createElement("canvas");
+      mid.width = 40; mid.height = Math.round((40 * H) / W);
+      const m = mid.getContext("2d");
+      m.imageSmoothingQuality = "high";
+      m.drawImage(tiny, 0, 0, mid.width, mid.height);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(mid, 0, 0, W, H);
+      ctx.fillStyle = "rgba(0,0,0,.36)";
+      ctx.fillRect(0, 0, W, H);
+    }
+    next.classList.add("on");
+    bgFront.classList.remove("on");
+    bgFront = next;
+  };
+  img.onerror = () => { if (img.crossOrigin) { img.crossOrigin = null; img.src = url; } };
+  img.src = url;
+}
+
+/* ---------- flip ---------- */
+// The flipped side shows a collection: normally the card's own album/playlist, but a queue song
+// (double-tap) flips to its album, and a song in a playlist can open its album, with a way back.
+let backItem = null, backStack = [];
+
+function collectionFor(it) {
+  if (!it) return null;
+  if (it.offset !== undefined) {
+    if (typeOf(it.album) !== "album") return null;
+    return { uri: it.album, id: idOf(it.album), kind: "album", name: it.albumName || "", sub: it.albumArtist || it.sub,
+      year: it.albumYear || "", img: it.img, highlight: it.uri };
+  }
+  return { ...it };
+}
+
+function flipOpen(i, coll) {
+  coll = coll || collectionFor(list[i]);
+  if (!coll || !list[i]) return;
+  if (flipIdx >= 0 && flipIdx !== i) clearFlip();
+  const card = cards.get(i);
+  if (!card) return;
+  flipIdx = i; flipTarget = 1; backStack = [];
+  showOnBack(coll);
+  kick();
+}
+
+const backSub = (c) => [c.sub, c.year].filter(Boolean).join("  ·  ");
+
+function showOnBack(coll, push) {
+  const card = cards.get(flipIdx);
+  if (!card) return;
+  const listNow = card.querySelector(".back-list");
+  if (push && backItem) backStack.push({ item: backItem, scroll: listNow ? listNow.scrollTop : 0 });
+  backItem = coll; selRow = -1; flipTracks = null;
+  let back = card.querySelector(".back");
+  if (!back) { back = el("div", "back"); card.firstChild.appendChild(back); }
+  const token = (back._token = (back._token || 0) + 1);
+  const prev = backStack[backStack.length - 1];
+  back.innerHTML = `
+    <div class="back-side">
+    <div class="back-head">
+      ${prev ? `<button class="ib backup" data-act="backup" aria-label="Back to ${esc(prev.item.name)}">${svg(ICON.chevron, 18)}</button>` : ""}
+      <div class="back-art">${coll.img ? `<img src="${esc(coll.img)}" alt="" draggable="false">` : ""}</div>
+      <div class="back-meta">
+        <div class="kind">${coll.kind === "playlist" ? "Playlist" : "Album"}</div>
+        <div class="back-title">${esc(coll.name || "Album")}</div>
+        <div class="back-sub">${esc(backSub(coll))}</div>
+      </div>
+      <button class="ib" data-act="open" aria-label="Open in Spotify">${svg(ICON.open, 16)}</button>
+      <button class="ib" data-act="unflip" aria-label="Flip back">${svg(ICON.flipBack, 17)}</button>
+    </div>
+    <div class="back-btns">
+      <button class="btn solid" data-act="playall">${svg(ICON.play, 12)}<span>Play</span></button>
+      <button class="btn" data-act="shuffleall">${svg(ICON.shuffle, 14)}<span>Shuffle</span></button>
+      <span class="stats"></span>
+    </div>
+    </div>
+    <div class="back-list"><div class="back-msg"><span class="spinner"></span></div></div>`;
+  getTracks(coll).then(
+    (tracks) => {
+      if (backItem !== coll || back._token !== token || !back.isConnected) return;
+      flipTracks = tracks;
+      renderTracks(back, coll, tracks);
+      const listEl = $(".back-list", back);
+      if (coll.highlight) {
+        const at = tracks.findIndex((t) => t.uri === coll.highlight);
+        if (at >= 0) {
+          selRow = at;
+          markRows();
+          listEl.querySelector(`.row[data-track="${at}"]`)?.scrollIntoView({ block: "center" });
+        }
+      } else if (coll._scroll) {
+        listEl.scrollTop = coll._scroll;
+        delete coll._scroll;
+      }
+    },
+    (e) => {
+      if (backItem !== coll || back._token !== token || !back.isConnected) return;
+      if (e.auth) return authLost();
+      $(".back-list", back).innerHTML = `<div class="back-msg">${e.soft ? esc(e.message) : `Couldn't load the songs.<br><span class="small">${esc(e.message)}</span>`}</div>`;
+    }
+  );
+}
+
+function popBack() {
+  const prev = backStack.pop();
+  if (!prev) return false;
+  prev.item._scroll = prev.scroll;
+  showOnBack(prev.item);
+  return true;
+}
+
+function showSongAlbum(t) {
+  if (typeOf(t?.album) !== "album") return toast("That one doesn't have an album page.");
+  showOnBack({ uri: t.album, id: idOf(t.album), kind: "album", name: t.albumName || "", sub: t.albumArtist || "",
+    year: t.albumYear || "", img: t.img || "", highlight: t.uri }, true);
+}
+
+function openSongAlbum(i) {
+  const coll = collectionFor(list[i]);
+  if (!coll) return toast("That one doesn't have an album page.");
+  go(i);
+  flipOpen(i, coll);
+}
+
+function renderTracks(back, it, tracks) {
+  const pl = it.kind === "playlist";
+  const total = tracks.reduce((a, t) => a + (t.ms || 0), 0);
+  $(".stats", back).textContent = `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}${total ? "  ·  " + fmtLong(total) : ""}`;
+  const multi = !pl && tracks.some((t) => t.disc > 1);
+  let html = "", disc = 0;
+  tracks.forEach((t, i) => {
+    if (multi && t.disc !== disc) { disc = t.disc; html += `<div class="disc">Disc ${disc}</div>`; }
+    const showArtist = pl || (t.artist && t.artist !== it.sub);
+    html += `<div class="row" data-track="${i}">
+      <span class="row-n"><em>${pl ? i + 1 : t.num || i + 1}</em><i class="row-eq"><b></b><b></b><b></b></i></span>
+      <span class="row-t"><span class="row-name">${esc(t.name)}</span>${showArtist ? `<span class="row-artist">${esc(t.artist)}</span>` : ""}</span>
+      <span class="row-d">${t.ms ? fmt(t.ms) : ""}</span></div>`;
+  });
+  $(".back-list", back).innerHTML = html || `<div class="back-msg">No songs.</div>`;
+  markRows();
+}
+
+function markRows() {
+  if (flipIdx < 0 || !flipTracks || !backItem) return;
+  const back = cards.get(flipIdx)?.querySelector(".back");
+  if (!back) return;
+  const np = nowPlaying();
+  const ctx = backItem.kind === "album" ? np.album === backItem.uri : np.context === backItem.uri;
+  back.querySelectorAll(".row").forEach((r) => {
+    const t = flipTracks[+r.dataset.track];
+    const cur = ctx && t && t.uri === np.uri;
+    r.classList.toggle("cur", !!cur);
+    r.classList.toggle("row-paused", !!cur && !isPlaying());
+    r.classList.toggle("sel", +r.dataset.track === selRow);
+  });
+}
+
+function unflip() {
+  if (flipIdx < 0 || flipTarget === 0) return;
+  flipTarget = 0; selRow = -1;
+  kick();
+}
+function clearFlip() {
+  const card = cards.get(flipIdx);
+  if (card) { card.querySelector(".back")?.remove(); card.firstChild.style.transform = ""; }
+  flipIdx = -1; flipTracks = null; backItem = null; backStack = []; flip = flipVel = flipTarget = 0;
+}
+
+/* ---------- loading ---------- */
+function setStatus(kind, msg) {
+  if (!kind) { statusBox.classList.remove("show"); app.classList.remove("empty"); return; }
+  app.classList.add("empty");
+  ui.count.textContent = "";
+  statusBox.classList.add("show");
+  const what = settings.source;
+  if (kind === "loading") statusBox.innerHTML = `<span class="spinner"></span>`;
+  else if (kind === "empty") statusBox.innerHTML = what === "queue"
+    ? `<div>Nothing's playing yet.<br><span class="small">Start something in Spotify and your queue shows up here.</span></div>`
+    : `<div>No saved ${what} yet.</div>`;
+  else statusBox.innerHTML = `<div>Couldn't load your ${what}.</div><div class="small">${esc(msg || "")}</div>
+      <button class="tb" data-act="refresh">${svg(ICON.refresh, 13)}<span>Try again</span></button>`;
+}
+
+async function load(force, jump) {
+  const token = ++loadToken, source = settings.source;
+  const keep = list[Math.round(target)]?.uri;
+  if (force || source === "queue" || !cache[source]) { list = []; resetCards(); setStatus("loading"); }
+  try {
+    raw = await loadSource(source, force);
+    if (token !== loadToken) return;
+    list = sorted(raw);
+    resetCards();
+    setStatus(list.length ? "" : "empty");
+    if (!list.length) return;
+    let idx = -1;
+    if (source === "queue") { idx = list.findIndex((x) => x.offset === 0); if (idx < 0) idx = list.length - 1; }
+    else if (jump) idx = list.findIndex(isItemPlaying);
+    if (idx < 0 && keep) idx = list.findIndex((x) => x.uri === keep);
+    if (idx < 0) idx = 0;
+    target = idx;
+    pos = clamp(idx - 5, 0, list.length - 1);
+    vel = 0;
+    layout();
+    kick();
+  } catch (e) {
+    if (token !== loadToken) return;
+    if (e.auth) return authLost();
+    console.error(e);
+    setStatus("error", e.message);
+  }
+}
+
+async function refreshQueue() {
+  if (settings.source !== "queue") return;
+  const token = ++loadToken;
+  const before = list[Math.round(target)];
+  const rel = before ? pos - Math.round(target) : 0;
+  const following = !before || before.offset === 0;
+  let fresh;
+  try { fresh = await loadQueue(); } catch { return; }
+  if (token !== loadToken || settings.source !== "queue") return;
+  const cur = fresh.findIndex((x) => x.offset === 0);
+  const curIdx = cur >= 0 ? cur : Math.max(0, fresh.length - 1);
+  const j = before ? fresh.findIndex((x) => x.uri === before.uri) : -1;
+  raw = fresh; list = fresh.slice();
+  resetCards();
+  setStatus(list.length ? "" : "empty");
+  if (!list.length) return;
+  if (j >= 0) { pos = j + rel; target = following ? curIdx : j; } else pos = target = curIdx;
+  vel = 0;
+  layout();
+  kick();
+}
+function scheduleQueueRefresh(d = 300) { clearTimeout(queueTimer); queueTimer = setTimeout(refreshQueue, d); }
+
+function resort() {
+  const cur = list[Math.round(target)]?.uri;
+  list = sorted(raw);
+  resetCards();
+  pos = target = Math.max(0, list.findIndex((x) => x.uri === cur));
+  vel = 0;
+  layout();
+}
+
+/* ---------- now playing strip ---------- */
+function updatePlayer() {
+  const np = nowPlaying();
+  ui.mpTitle.textContent = np.name || "Nothing playing";
+  ui.mpArtist.textContent = np.artist || (ps ? " " : "Open Spotify and play something");
+  if (np.img) { if (ui.mpArt.getAttribute("src") !== np.img) ui.mpArt.src = np.img; ui.mpArt.style.visibility = "visible"; }
+  else ui.mpArt.style.visibility = "hidden";
+  ui.mpToggle.innerHTML = svg(isPlaying() ? ICON.pause : ICON.play, 17);
+  app.classList.toggle("paused", !isPlaying());
+  for (const [i, card] of cards) card.classList.toggle("playing", isItemPlaying(list[i]));
+  updatePlayButton();
+  markRows();
+  updateProgress();
+}
+function updatePlayButton() {
+  const it = list[centerIdx];
+  const pause = isItemPlaying(it) && isPlaying();
+  ui.play.innerHTML = svg(pause ? ICON.pause : ICON.play, 11) + `<span>${pause ? "Pause" : "Play"}</span>`;
+}
+function updateProgress() {
+  const dur = nowPlaying().dur, p = Math.min(progress(), dur || Infinity);
+  ui.pfill.style.width = (dur ? clamp(p / dur, 0, 1) * 100 : 0).toFixed(2) + "%";
+  ui.mpTime.textContent = dur ? `${fmt(p)} / ${fmt(dur)}` : "";
+}
+setInterval(updateProgress, 250);
+
+/* ---------- toasts & sheets ---------- */
+function toast(msg) {
+  const t = $(".toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
+function sheet(html) {
+  $(".sheet").innerHTML = html;
+  $(".sheet-wrap").classList.add("show");
+}
+const closeSheet = () => $(".sheet-wrap").classList.remove("show");
+function showNoDevice() {
+  sheet(`<h2>Spotify isn't active</h2>
+    <p>CovaFlow remote-controls the Spotify app. Open Spotify, play anything for a second, then come back and try again.</p>
+    <div class="btns"><a class="btn solid" href="spotify://">Open Spotify</a><button class="btn" data-act="sheet-close">OK</button></div>`);
+}
+function showSettings() {
+  sheet(`<h2>CovaFlow</h2>
+    <div class="opt">Reflections <button class="btn" data-act="toggle-reflect">${settings.reflections ? "On" : "Off"}</button></div>
+    <div class="opt">Spotify account <button class="btn" data-act="logout">Log out</button></div>
+    <div class="opt">Client ID <span>${esc((LS.get("clientId") || "").slice(0, 8))}…</span> <button class="btn" data-act="reset">Change</button></div>
+    <div class="btns" style="margin-top:14px"><button class="btn solid" data-act="sheet-close">Done</button></div>`);
+}
+
+/* ==================================================================
+ * Input
+ * ================================================================== */
+document.addEventListener("click", (e) => {
+  const row = e.target.closest(".row");
+  if (row) {
+    const i = +row.dataset.track;
+    if (backItem?.kind === "playlist") {
+      const dbl = isDoubleTap("row" + i);
+      clearTimeout(tapTimer);
+      if (dbl) return showSongAlbum(flipTracks?.[i]);
+      selRow = i; markRows();
+      tapTimer = setTimeout(() => playTrack(i), 300);
+      return;
+    }
+    selRow = i; markRows(); playTrack(i);
+    return;
+  }
+  if (e.target === $(".sheet-wrap")) return closeSheet();
+  const src = e.target.closest("[data-src]");
+  if (src) {
+    if (src.dataset.src !== settings.source) {
+      settings.source = src.dataset.src; saveSettings(); syncChrome(); load(false, true);
+    } else if (settings.source === "queue") refreshQueue();
+    return;
+  }
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (!act) return;
+  const it = flipIdx >= 0 && backItem ? backItem : list[Math.round(target)];
+  switch (act) {
+    case "backup": popBack(); break;
+    case "refresh": trackCache.clear(); load(true, false); pollPlayer(); break;
+    case "settings": showSettings(); break;
+    case "play": playItem(it); break;
+    case "shuffle": playItem(it, { shuffle: true }); break;
+    case "playall": playItem(it, { shuffle: false }); break;
+    case "shuffleall": playItem(it, { shuffle: true }); break;
+    case "open": openInSpotify(it); break;
+    case "unflip": unflip(); break;
+    case "prev": player.prev(); break;
+    case "next": player.next(); break;
+    case "toggle": player.toggle(); break;
+    case "sort":
+      settings.sort = SORTS[(SORTS.indexOf(settings.sort) + 1) % SORTS.length];
+      saveSettings(); syncChrome(); resort(); toast("Sorted by " + sortLabel().toLowerCase()); break;
+    case "sheet-close": closeSheet(); break;
+    case "toggle-reflect": settings.reflections = !settings.reflections; saveSettings(); syncChrome(); showSettings(); break;
+    case "logout": LS.del("token"); closeSheet(); showGate("login"); break;
+    case "reset": LS.del("token"); LS.del("clientId"); closeSheet(); showGate("setup"); break;
+  }
+});
+
+stage.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || !list.length || e.target.closest(".back")) return;
+  drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: target, lx: e.clientX, lt: performance.now(), v: 0, moved: false, card: e.target.closest(".card") };
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; unflip(); }
+  if (!drag.moved) return;
+  const now = performance.now(), dt = Math.max(1, now - drag.lt) / 1000;
+  drag.v = drag.v * 0.6 + (-(e.clientX - drag.lx) / G.drag / dt) * 0.4;
+  drag.lx = e.clientX; drag.lt = now;
+  target = clamp(drag.t0 - dx / G.drag, -0.35, list.length - 0.65);
+  kick();
+});
+const endDrag = (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag;
+  drag = null;
+  if (!d.moved) {
+    if (e.type === "pointerup") d.card ? tapCard(+d.card.dataset.i) : unflip();
+    kick();
+    return;
+  }
+  const v = performance.now() - d.lt > 90 ? 0 : d.v;
+  go(target + clamp(v * 0.22, -40, 40));
+};
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+
+// Double-tap detection (single taps on songs wait a beat so a second tap can win).
+let lastTap = { key: "", t: 0 }, tapTimer = 0;
+function isDoubleTap(key) {
+  const now = performance.now();
+  const dbl = lastTap.key === key && now - lastTap.t < 320;
+  lastTap = dbl ? { key: "", t: 0 } : { key, t: now };
+  return dbl;
+}
+
+let lastCardTap = { i: -1, t: 0 };
+function tapCard(i) {
+  if (settings.source === "queue") {
+    // The first tap may slide a side cover to the centre, so the second tap can land on a
+    // different card: a quick second tap always means "the cover from the first tap".
+    const now = performance.now();
+    clearTimeout(tapTimer);
+    if (lastCardTap.i >= 0 && now - lastCardTap.t < 320) {
+      const j = lastCardTap.i;
+      lastCardTap = { i: -1, t: 0 };
+      return openSongAlbum(j);
+    }
+    lastCardTap = { i, t: now };
+    if (flipIdx === i && flipTarget === 1) return unflip();
+    if (i !== Math.round(target)) return go(i);
+    tapTimer = setTimeout(() => playItem(list[i]), 300);
+    return;
+  }
+  if (i !== Math.round(target)) return go(i);
+  flipIdx === i && flipTarget === 1 ? unflip() : flipOpen(i);
+}
+
+// Desktop browsers: right-click does the same as a double-tap.
+document.addEventListener("contextmenu", (e) => {
+  if (!e.target.closest(".stage")) return;
+  e.preventDefault();
+  const row = e.target.closest(".row");
+  if (row) { if (backItem?.kind === "playlist") showSongAlbum(flipTracks?.[+row.dataset.track]); return; }
+  const card = e.target.closest(".card");
+  if (!card || e.target.closest(".back")) return;
+  const i = +card.dataset.i;
+  if (settings.source === "queue") openSongAlbum(i);
+  else if (!(flipIdx === i && flipTarget === 1)) { go(i); flipOpen(i); }
+});
+
+addEventListener("wheel", (e) => {
+  if (e.target.closest(".back-list, .sheet, .gate")) return;
+  e.preventDefault();
+  if (!list.length || e.target.closest(".back")) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (!d) return;
+  unflip();
+  if (e.deltaMode !== 0 || (Math.abs(d) >= 50 && Number.isInteger(d))) target = clamp(Math.round(target) + Math.sign(d), 0, list.length - 1);
+  else {
+    target = clamp(target + d / 75, 0, list.length - 1);
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => go(target), 120);
+  }
+  kick();
+}, { passive: false });
+
+addEventListener("keydown", (e) => {
+  if ($(".gate").classList.contains("show") || e.target.tagName === "INPUT") return;
+  const c = Math.round(target), flipped = flipIdx >= 0 && flipTarget === 1;
+  const keys = {
+    ArrowRight: () => go(c + 1), ArrowLeft: () => go(c - 1),
+    ArrowDown: () => (flipped ? moveSel(1) : go(c + 1)), ArrowUp: () => (flipped ? moveSel(-1) : go(c - 1)),
+    Enter: () => (flipped ? (selRow >= 0 ? playTrack(selRow) : playItem(backItem, { shuffle: false })) : tapCard(c)),
+    " ": () => player.toggle(), Escape: () => (flipped ? popBack() || unflip() : closeSheet()),
+  };
+  if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
+});
+function moveSel(d) {
+  if (!flipTracks?.length) return;
+  selRow = clamp((selRow < 0 ? (d > 0 ? -1 : flipTracks.length) : selRow) + d, 0, flipTracks.length - 1);
+  markRows();
+  cards.get(flipIdx)?.querySelector(`.row[data-track="${selRow}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+ui.pbar.addEventListener("click", (e) => {
+  const dur = nowPlaying().dur;
+  if (!dur) return;
+  const r = ui.pbar.getBoundingClientRect();
+  player.seek(clamp((e.clientX - r.left) / r.width, 0, 1) * dur);
+});
+
+function syncChrome() {
+  app.classList.toggle("reflect", !!settings.reflections);
+  app.classList.toggle("q", settings.source === "queue");
+  ui.shuffle.innerHTML = svg(ICON.shuffle, 13) + "<span>Shuffle</span>";
+  ui.open.innerHTML = svg(ICON.open, 12) + `<span>${settings.source === "queue" ? "Album" : "Spotify"}</span>`;
+  ui.tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.src === settings.source));
+  requestAnimationFrame(() => {
+    const b = ui.tabs.querySelector("button.on");
+    if (b) { ui.tabLine.style.left = b.offsetLeft + "px"; ui.tabLine.style.width = b.offsetWidth + "px"; }
+  });
+}
+
+let resizeTimer = 0;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { geometry(); syncChrome(); }, 80); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !LS.get("token")) return;
+  pollPlayer();
+  if (settings.source === "queue") scheduleQueueRefresh(100);
+});
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+/* ---------- wallpaper: drift back to what's playing when left alone ---------- */
+["pointerdown", "wheel", "keydown"].forEach((t) => addEventListener(t, () => (lastInput = Date.now()), true));
+function driftHome() {
+  if (!WALL || !wallCfg.follow || wallPaused || !list.length) return;
+  if (Date.now() - lastInput < 45000) return;
+  if (flipIdx >= 0) unflip();
+  const idx = settings.source === "queue" ? list.findIndex((x) => x.offset === 0) : list.findIndex(isItemPlaying);
+  if (idx >= 0 && idx !== Math.round(target)) go(idx);
+}
+if (WALL) setInterval(driftHome, 10000);
+
+/* ==================================================================
+ * Setup / login gate
+ * ================================================================== */
+function showGate(kind, err) {
+  const gate = $(".gate"), box = $(".gate-box");
+  gate.classList.add("show");
+  const logo = `<div class="logo"><i></i><i></i><i></i></div>`;
+  if (kind === "setup") {
+    box.innerHTML = `${logo}<h1>CovaFlow</h1><p class="lead">Cover Flow for your Spotify library</p>
+      <label for="cid">Spotify Client ID</label>
+      <input id="cid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste from the Spotify developer dashboard">
+      <label>Redirect URI to register</label>
+      <div class="copy"><span>${esc(redirectUri())}</span><button data-copy>Copy</button></div>
+      <button class="go" data-go>Continue</button>
+      <div class="err">${esc(err || "")}</div>
+      <div class="fine">Your Client ID and login stay on this device. Nothing is sent anywhere except Spotify.</div>`;
+    $("[data-copy]", box).onclick = async (e) => {
+      try { await navigator.clipboard.writeText(redirectUri()); e.target.textContent = "Copied"; } catch { e.target.textContent = "Select it"; }
+    };
+    $("[data-go]", box).onclick = () => {
+      const v = $("#cid", box).value.trim();
+      if (!/^[0-9a-f]{32}$/i.test(v)) { $(".err", box).textContent = "That doesn't look like a Client ID (32 letters and numbers)."; return; }
+      LS.set("clientId", v);
+      showGate(LS.get("pairing") ? "pair" : "login");
+    };
+  } else if (kind === "pair") {
+    box.innerHTML = `${logo}<h1>Wallpaper Engine</h1><p class="lead">Get a pairing code for the CovaFlow wallpaper</p>
+      <button class="go" data-go>Log in with Spotify</button>
+      <div class="err">${esc(err || "")}</div>
+      <div class="fine">This gives the wallpaper its own login. It doesn't change anything in this browser.
+        <br><a href="#" data-cancel style="text-decoration:underline">Cancel</a></div>`;
+    $("[data-go]", box).onclick = () => login().catch((e) => ($(".err", box).textContent = e.message));
+    $("[data-cancel]", box).onclick = (e) => { e.preventDefault(); LS.del("pairing"); location.href = redirectUri(); };
+  } else if (kind === "code") {
+    box.innerHTML = `${logo}<h1>Your pairing code</h1>
+      <p class="lead">In Wallpaper Engine, select CovaFlow and paste this into <b>Spotify pairing code</b> on the right.</p>
+      <div class="copy"><span style="max-height:96px;overflow:auto">${esc(err)}</span><button data-copy>Copy</button></div>
+      <div class="fine">Treat it like a password: it lets the wallpaper see your library and control playback.
+        If you ever want to revoke it, remove CovaFlow under spotify.com → Account → Apps.</div>`;
+    $("[data-copy]", box).onclick = async (e) => {
+      try { await navigator.clipboard.writeText(err); e.target.textContent = "Copied"; } catch { e.target.textContent = "Select it"; }
+    };
+  } else if (kind === "wall") {
+    box.innerHTML = `${logo}<h1>CovaFlow</h1><p class="lead">${err ? esc(err) : "Almost there."}</p>
+      <div class="fine" style="font-size:14px;color:var(--dim)">On this PC, open <b>${esc(redirectUri().startsWith("http") ? redirectUri() : PAGES_URL)}?wallpaper</b>
+        in your browser, log in, and copy the pairing code.<br>Then in Wallpaper Engine, select this wallpaper and paste it into
+        <b>Spotify pairing code</b>.</div>`;
+  } else {
+    box.innerHTML = `${logo}<h1>CovaFlow</h1><p class="lead">Cover Flow for your Spotify library</p>
+      <button class="go" data-go>Log in with Spotify</button>
+      <div class="err">${esc(err || "")}</div>
+      <div class="fine">Needs Spotify Premium to control playback. <a href="#" data-reset style="text-decoration:underline">Change Client ID</a></div>`;
+    $("[data-go]", box).onclick = () => login().catch((e) => ($(".err", box).textContent = e.message));
+    $("[data-reset]", box).onclick = (e) => { e.preventDefault(); LS.del("clientId"); showGate("setup"); };
+  }
+}
+const hideGate = () => $(".gate").classList.remove("show");
+
+let lost = false;
+function authLost() {
+  if (lost) return;
+  lost = true;
+  clearInterval(pollTimer);
+  if (WALL) showGate("wall", "The pairing code stopped working. Get a fresh one.");
+  else showGate("login", "Your Spotify session expired. Log in again.");
+}
+
+/* ==================================================================
+ * Start
+ * ================================================================== */
+$('[data-act="refresh"]').innerHTML = svg(ICON.refresh, 16);
+$('[data-act="settings"]').innerHTML = svg(ICON.gear, 18);
+$('[data-act="sort"]').innerHTML = svg(ICON.sort, 17);
+$('[data-act="prev"]').innerHTML = svg(ICON.prev, 17);
+$('[data-act="next"]').innerHTML = svg(ICON.next, 17);
+syncChrome();
+updatePlayer();
+
+const PAGES_URL = "https://kazi-kaz.github.io/covaflow/";
+const b64urlStr = (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (str) => decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/"))));
+
+async function startApp() {
+  hideGate();
+  lost = false;
+  geometry();
+  startPolling();
+  await load(false, true);
+}
+
+if (!WALL) (async function start() {
+  if (new URLSearchParams(location.search).has("wallpaper")) LS.set("pairing", true);
+  if (!LS.get("clientId")) return showGate("setup");
+  let tok;
+  try { tok = await handleRedirect(); }
+  catch (e) { return showGate(LS.get("pairing") ? "pair" : "login", e.message); }
+  if (LS.get("pairing")) {
+    if (!tok) return showGate("pair");
+    LS.del("pairing");
+    return showGate("code", "CF1." + b64urlStr(JSON.stringify({ c: LS.get("clientId"), r: tok.refresh })));
+  }
+  if (!LS.get("token")) return showGate("login");
+  await startApp();
+})();
+
+/* ==================================================================
+ * Wallpaper Engine hooks (registered immediately, as Wallpaper Engine expects)
+ * ================================================================== */
+const wallCfg = { follow: true, started: false, code: null };
+if (WALL) {
+  app.classList.add("wall");
+  const applyCode = (code) => {
+    code = String(code || "").trim();
+    if (!code) return showGate("wall", "Almost there.");
+    if (code === wallCfg.code && wallCfg.started) return;
+    wallCfg.code = code;
+    if (LS.get("pairedCode") !== code) {
+      let data;
+      try { data = JSON.parse(unb64url(code.replace(/^CF1\./, ""))); } catch { return showGate("wall", "That pairing code doesn't look right."); }
+      if (!data?.c || !data?.r) return showGate("wall", "That pairing code doesn't look right.");
+      LS.set("clientId", data.c);
+      LS.set("token", { access: "", refresh: data.r, exp: 0 });
+      LS.set("pairedCode", code);
+    }
+    wallCfg.started = true;
+    startApp();
+  };
+  window.wallpaperPropertyListener = {
+    applyUserProperties(p) {
+      if (p.startview && !wallCfg.started) { settings.source = p.startview.value; syncChrome(); }
+      if (p.reflections) { settings.reflections = !!p.reflections.value; syncChrome(); }
+      if (p.follow) wallCfg.follow = !!p.follow.value;
+      if (p.showchrome) { app.classList.toggle("bare", !p.showchrome.value); if (wallCfg.started) geometry(); }
+      if (p.pairingcode) applyCode(p.pairingcode.value);
+    },
+    setPaused(paused) {
+      wallPaused = !!paused;
+      if (wallPaused) { cancelAnimationFrame(raf); raf = 0; }
+      else if (wallCfg.started) { kick(); pollPlayer(); if (settings.source === "queue") scheduleQueueRefresh(200); }
+    },
+  };
+  // Now-playing comes straight from Windows' media session, so song changes show up instantly.
+  let mediaKey = "";
+  window.wallpaperRegisterMediaStatusListener?.((e) => {
+    mediaOn = !!e?.enabled;
+    if (wallCfg.started) startPolling();
+  });
+  window.wallpaperRegisterMediaPropertiesListener?.((e) => {
+    const key = (e?.title || "") + "|" + (e?.artist || "");
+    if (key !== mediaKey) { mediaKey = key; burstPoll(); }
+  });
+  window.wallpaperRegisterMediaPlaybackListener?.(() => burstPoll());
+  window.wallpaperRegisterMediaTimelineListener?.((e) => {
+    // Keep the progress line in step, but only when it's clearly the same Spotify track.
+    if (ps?.item && e?.duration && Math.abs(e.duration * 1000 - (ps.item.duration_ms || 0)) < 2500) {
+      ps.progress_ms = e.position * 1000;
+      psAt = performance.now();
+    }
+  });
+  // If Wallpaper Engine never hands us a code, explain what to do.
+  setTimeout(() => { if (!wallCfg.started && !wallCfg.code) showGate("wall", "Almost there."); }, 2500);
+}
+
+if (window.__COVAFLOW_TEST__) window.__cf = { get list() { return list; }, geometry };
+})();
+</script>
+</body>
+</html>

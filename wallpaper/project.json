@@ -1,0 +1,59 @@
+{
+  "title": "CovaFlow",
+  "description": "Cover Flow for your Spotify library and queue. Get a pairing code at https://kazi-kaz.github.io/covaflow/?wallpaper",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "tags": [
+    "Music"
+  ],
+  "general": {
+    "supportsaudioprocessing": false,
+    "properties": {
+      "pairingcode": {
+        "order": 0,
+        "text": "Spotify pairing code",
+        "type": "textinput",
+        "value": ""
+      },
+      "startview": {
+        "order": 1,
+        "text": "Start on",
+        "type": "combo",
+        "value": "queue",
+        "options": [
+          {
+            "label": "Queue",
+            "value": "queue"
+          },
+          {
+            "label": "Albums",
+            "value": "albums"
+          },
+          {
+            "label": "Playlists",
+            "value": "playlists"
+          }
+        ]
+      },
+      "follow": {
+        "order": 2,
+        "text": "Drift back to what's playing when idle",
+        "type": "bool",
+        "value": true
+      },
+      "showchrome": {
+        "order": 3,
+        "text": "Show tabs and player bar",
+        "type": "bool",
+        "value": true
+      },
+      "reflections": {
+        "order": 4,
+        "text": "Reflections",
+        "type": "bool",
+        "value": true
+      }
+    }
+  }
+}

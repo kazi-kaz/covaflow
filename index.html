@@ -151,7 +151,10 @@ svg{display:block}
 .short .tabs button{padding:9px 0}
 .short .tab-line{bottom:4px}
 .short .info{width:min(560px,60vw)}
-.short .title{font-size:18px}
+.short .title{font-size:clamp(18px,1.9vh,30px)}
+.short .sub{font-size:clamp(13px,1.35vh,20px)}
+.bare .top,.bare .player{display:none}
+.wall [data-act="settings"]{display:none}
 .short .sub{font-size:13px;margin-top:2px}
 .short .actions{display:none}
 .short .player{height:calc(52px + var(--sb));gap:14px;background:linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,.25));
@@ -167,7 +170,7 @@ svg{display:block}
 .short .back{flex-direction:row}
 .short .back-side{flex:none;width:38%;padding:16px 16px 14px;border-right:1px solid rgba(255,255,255,.07);position:relative}
 .short .back-head{flex-direction:column;align-items:stretch;gap:12px;padding:0}
-.short .back-art{width:min(100%,calc(var(--back-h) - 200px));height:auto;aspect-ratio:1}
+.short .back-art{width:min(calc(100% - 76px),calc(var(--back-h) - 200px));height:auto;aspect-ratio:1}
 .short .back-head .ib{position:absolute;top:8px}
 .short .back-head .ib[data-act="open"]{right:44px}
 .short .back-head .ib[data-act="unflip"]{right:8px}
@@ -276,6 +279,8 @@ svg{display:block}
  * Basics
  * ================================================================== */
 const API = "https://api.spotify.com/v1";
+// Wallpaper Engine build: the copy in wallpaper/ has <html data-mode="wallpaper">.
+const WALL = document.documentElement.dataset.mode === "wallpaper";
 const SCOPES = [
   "user-library-read", "playlist-read-private", "playlist-read-collaborative",
   "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "user-read-recently-played",
@@ -349,21 +354,22 @@ async function handleRedirect() {
   if (q.has("error")) throw new Error(q.get("error") === "access_denied" ? "Login was cancelled." : "Spotify said: " + q.get("error"));
   const pk = LS.get("pkce");
   if (!pk || pk.state !== q.get("state")) throw new Error("Login got mixed up. Please try again.");
-  await tokenRequest({
+  const tok = await tokenRequest({
     grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri(),
     client_id: LS.get("clientId"), code_verifier: pk.verifier,
-  });
+  }, !LS.get("pairing"));
   LS.del("pkce");
+  return tok;
 }
 
-async function tokenRequest(body) {
+async function tokenRequest(body, save = true) {
   const r = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description || j.error || "Token error " + r.status);
   const tok = { access: j.access_token, refresh: j.refresh_token || LS.get("token")?.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 };
-  LS.set("token", tok);
+  if (save) LS.set("token", tok);
   return tok;
 }
 
@@ -374,7 +380,14 @@ async function accessToken(force) {
   if (force || Date.now() > t.exp) {
     refreshing ||= tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh, client_id: LS.get("clientId") })
       .finally(() => (refreshing = null));
-    try { t = await refreshing; } catch { LS.del("token"); throw authError(); }
+    try { t = await refreshing; }
+    catch {
+      // Another wallpaper instance (second monitor) may have just rotated the token.
+      const latest = LS.get("token");
+      if (latest && latest.refresh !== t.refresh) return accessToken();
+      LS.del("token");
+      throw authError();
+    }
   }
   return t.access;
 }
@@ -539,6 +552,7 @@ function getTracks(it) {
  * Playback (remote-controls the Spotify app)
  * ================================================================== */
 let ps = null, psAt = 0, lastItemUri = "", pollTimer = 0, soonTimers = [];
+let mediaOn = false, wallPaused = false, lastInput = 0;
 
 function nowPlaying() {
   const it = ps?.item || {};
@@ -564,11 +578,20 @@ async function pollPlayer() {
   lastItemUri = uri;
   updatePlayer();
   if (changed && settings.source === "queue") scheduleQueueRefresh(300);
+  if (changed && WALL) setTimeout(driftHome, 400);
 }
 function startPolling() {
   clearInterval(pollTimer);
   pollPlayer();
-  pollTimer = setInterval(() => document.visibilityState === "visible" && pollPlayer(), 3000);
+  // As a wallpaper, Windows tells us when the song changes (see the media listeners at the bottom),
+  // so a slow safety poll is enough.
+  const every = WALL ? (mediaOn ? 30000 : 5000) : 3000;
+  pollTimer = setInterval(() => !wallPaused && document.visibilityState === "visible" && pollPlayer(), every);
+}
+function burstPoll() {
+  if (!LS.get("token") || wallPaused) return;
+  soonTimers.forEach(clearTimeout);
+  soonTimers = [setTimeout(pollPlayer, 350), setTimeout(pollPlayer, 1500), setTimeout(pollPlayer, 4000)];
 }
 function soonPoll() {
   soonTimers.forEach(clearTimeout);
@@ -578,7 +601,8 @@ function soonPoll() {
 async function pickDevice() {
   const d = await api("/me/player/devices").catch(() => null);
   const list = d?.devices || [];
-  return list.find((x) => x.is_active) || list.find((x) => /smartphone/i.test(x.type)) || list[0] || null;
+  return list.find((x) => x.is_active) ||
+    list.find((x) => (WALL ? /computer/i : /smartphone/i).test(x.type)) || list[0] || null;
 }
 
 async function cmd(method, path, { body, query, silent } = {}) {
@@ -644,6 +668,7 @@ function playTrack(i) {
 function openInSpotify(it) {
   if (!it) return;
   const uri = it.offset !== undefined ? it.album || it.uri : it.uri;
+  if (WALL) { location.href = uri; return; } // hands the spotify: link to the desktop app
   window.open(`https://open.spotify.com/${typeOf(uri)}/${idOf(uri)}`, "_blank");
 }
 
@@ -673,15 +698,19 @@ let loadToken = 0, queueTimer = 0, bgTimer = 0, toastTimer = 0, snapTimer = 0;
 /* ---------- geometry ---------- */
 function geometry() {
   const W = innerWidth, H = innerHeight;
-  const short = H < 560 && W > H; // phone in landscape: the main layout
+  const short = W > H; // landscape: the main layout (phone sideways, monitors, wallpaper)
   app.classList.toggle("short", short);
-  const topY = ui.top.getBoundingClientRect().bottom;
-  const botY = ui.player.getBoundingClientRect().top - (short ? 4 : 24);
+  // Big monitors (and the wallpaper): scale the bars up so they aren't tiny.
+  const z = short ? clamp(H / 820, 1, 1.9) : 1;
+  ui.top.style.zoom = ui.player.style.zoom = z === 1 ? "" : z.toFixed(3);
+  const bare = app.classList.contains("bare");
+  const topY = bare ? Math.max(24, H * 0.04) : ui.top.getBoundingClientRect().bottom;
+  const botY = bare ? H - Math.max(24, H * 0.05) : ui.player.getBoundingClientRect().top - (short ? 4 : 24);
   const free = botY - topY;
   const phone = W < 700;
   const infoH = short ? 46 : 100;
   const gap = short ? 12 : 24;
-  const size = Math.round(clamp(Math.min(W * (phone ? 0.56 : short ? 0.34 : 0.26), free - infoH - gap - (short ? 12 : 40)), 110, 430));
+  const size = Math.round(clamp(Math.min(W * (phone ? 0.56 : short ? 0.3 : 0.26), free - infoH - gap - (short ? 12 : 40)), 110, Math.max(430, H * 0.46)));
   const block = size + gap + infoH;
   const cy = Math.round(Math.max(topY + 10 + size / 2, topY + (free - block) / 2 + size / 2));
   Object.assign(G, {
@@ -691,7 +720,7 @@ function geometry() {
   });
   G.R = clamp(Math.ceil((W / 2 - G.center) / G.side) + 3, 4, 16);
   G.backW = short ? Math.round(Math.min(W - 140, Math.max(size * 3, 520), 820)) : Math.round(Math.min(W - 24, Math.max(size * 1.6, 460), 640));
-  G.backH = Math.round(clamp(2 * Math.min(cy - topY - 6, botY - 2 - cy), size * 1.1, size * 2.4));
+  G.backH = Math.round(Math.min(clamp(2 * Math.min(cy - topY - 6, botY - 2 - cy), size * 1.1, size * 2.4), G.backW * 0.72));
   const s = app.style;
   s.setProperty("--size", size + "px");
   s.setProperty("--cy", cy + "px");
@@ -1309,6 +1338,17 @@ document.addEventListener("visibilitychange", () => {
 });
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
+/* ---------- wallpaper: drift back to what's playing when left alone ---------- */
+["pointerdown", "wheel", "keydown"].forEach((t) => addEventListener(t, () => (lastInput = Date.now()), true));
+function driftHome() {
+  if (!WALL || !wallCfg.follow || wallPaused || !list.length) return;
+  if (Date.now() - lastInput < 45000) return;
+  if (flipIdx >= 0) unflip();
+  const idx = settings.source === "queue" ? list.findIndex((x) => x.offset === 0) : list.findIndex(isItemPlaying);
+  if (idx >= 0 && idx !== Math.round(target)) go(idx);
+}
+if (WALL) setInterval(driftHome, 10000);
+
 /* ==================================================================
  * Setup / login gate
  * ================================================================== */
@@ -1332,8 +1372,30 @@ function showGate(kind, err) {
       const v = $("#cid", box).value.trim();
       if (!/^[0-9a-f]{32}$/i.test(v)) { $(".err", box).textContent = "That doesn't look like a Client ID (32 letters and numbers)."; return; }
       LS.set("clientId", v);
-      showGate("login");
+      showGate(LS.get("pairing") ? "pair" : "login");
     };
+  } else if (kind === "pair") {
+    box.innerHTML = `${logo}<h1>Wallpaper Engine</h1><p class="lead">Get a pairing code for the CovaFlow wallpaper</p>
+      <button class="go" data-go>Log in with Spotify</button>
+      <div class="err">${esc(err || "")}</div>
+      <div class="fine">This gives the wallpaper its own login. It doesn't change anything in this browser.
+        <br><a href="#" data-cancel style="text-decoration:underline">Cancel</a></div>`;
+    $("[data-go]", box).onclick = () => login().catch((e) => ($(".err", box).textContent = e.message));
+    $("[data-cancel]", box).onclick = (e) => { e.preventDefault(); LS.del("pairing"); location.href = redirectUri(); };
+  } else if (kind === "code") {
+    box.innerHTML = `${logo}<h1>Your pairing code</h1>
+      <p class="lead">In Wallpaper Engine, select CovaFlow and paste this into <b>Spotify pairing code</b> on the right.</p>
+      <div class="copy"><span style="max-height:96px;overflow:auto">${esc(err)}</span><button data-copy>Copy</button></div>
+      <div class="fine">Treat it like a password: it lets the wallpaper see your library and control playback.
+        If you ever want to revoke it, remove CovaFlow under spotify.com → Account → Apps.</div>`;
+    $("[data-copy]", box).onclick = async (e) => {
+      try { await navigator.clipboard.writeText(err); e.target.textContent = "Copied"; } catch { e.target.textContent = "Select it"; }
+    };
+  } else if (kind === "wall") {
+    box.innerHTML = `${logo}<h1>CovaFlow</h1><p class="lead">${err ? esc(err) : "Almost there."}</p>
+      <div class="fine" style="font-size:14px;color:var(--dim)">On this PC, open <b>${esc(redirectUri().startsWith("http") ? redirectUri() : PAGES_URL)}?wallpaper</b>
+        in your browser, log in, and copy the pairing code.<br>Then in Wallpaper Engine, select this wallpaper and paste it into
+        <b>Spotify pairing code</b>.</div>`;
   } else {
     box.innerHTML = `${logo}<h1>CovaFlow</h1><p class="lead">Cover Flow for your Spotify library</p>
       <button class="go" data-go>Log in with Spotify</button>
@@ -1350,7 +1412,8 @@ function authLost() {
   if (lost) return;
   lost = true;
   clearInterval(pollTimer);
-  showGate("login", "Your Spotify session expired. Log in again.");
+  if (WALL) showGate("wall", "The pairing code stopped working. Get a fresh one.");
+  else showGate("login", "Your Spotify session expired. Log in again.");
 }
 
 /* ==================================================================
@@ -1364,16 +1427,90 @@ $('[data-act="next"]').innerHTML = svg(ICON.next, 17);
 syncChrome();
 updatePlayer();
 
-(async function start() {
-  if (!LS.get("clientId")) return showGate("setup");
-  try { await handleRedirect(); }
-  catch (e) { return showGate("login", e.message); }
-  if (!LS.get("token")) return showGate("login");
+const PAGES_URL = "https://kazi-kaz.github.io/covaflow/";
+const b64urlStr = (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (str) => decodeURIComponent(escape(atob(str.replace(/-/g, "+").replace(/_/g, "/"))));
+
+async function startApp() {
   hideGate();
+  lost = false;
   geometry();
   startPolling();
   await load(false, true);
+}
+
+if (!WALL) (async function start() {
+  if (new URLSearchParams(location.search).has("wallpaper")) LS.set("pairing", true);
+  if (!LS.get("clientId")) return showGate("setup");
+  let tok;
+  try { tok = await handleRedirect(); }
+  catch (e) { return showGate(LS.get("pairing") ? "pair" : "login", e.message); }
+  if (LS.get("pairing")) {
+    if (!tok) return showGate("pair");
+    LS.del("pairing");
+    return showGate("code", "CF1." + b64urlStr(JSON.stringify({ c: LS.get("clientId"), r: tok.refresh })));
+  }
+  if (!LS.get("token")) return showGate("login");
+  await startApp();
 })();
+
+/* ==================================================================
+ * Wallpaper Engine hooks (registered immediately, as Wallpaper Engine expects)
+ * ================================================================== */
+const wallCfg = { follow: true, started: false, code: null };
+if (WALL) {
+  app.classList.add("wall");
+  const applyCode = (code) => {
+    code = String(code || "").trim();
+    if (!code) return showGate("wall", "Almost there.");
+    if (code === wallCfg.code && wallCfg.started) return;
+    wallCfg.code = code;
+    if (LS.get("pairedCode") !== code) {
+      let data;
+      try { data = JSON.parse(unb64url(code.replace(/^CF1\./, ""))); } catch { return showGate("wall", "That pairing code doesn't look right."); }
+      if (!data?.c || !data?.r) return showGate("wall", "That pairing code doesn't look right.");
+      LS.set("clientId", data.c);
+      LS.set("token", { access: "", refresh: data.r, exp: 0 });
+      LS.set("pairedCode", code);
+    }
+    wallCfg.started = true;
+    startApp();
+  };
+  window.wallpaperPropertyListener = {
+    applyUserProperties(p) {
+      if (p.startview && !wallCfg.started) { settings.source = p.startview.value; syncChrome(); }
+      if (p.reflections) { settings.reflections = !!p.reflections.value; syncChrome(); }
+      if (p.follow) wallCfg.follow = !!p.follow.value;
+      if (p.showchrome) { app.classList.toggle("bare", !p.showchrome.value); if (wallCfg.started) geometry(); }
+      if (p.pairingcode) applyCode(p.pairingcode.value);
+    },
+    setPaused(paused) {
+      wallPaused = !!paused;
+      if (wallPaused) { cancelAnimationFrame(raf); raf = 0; }
+      else if (wallCfg.started) { kick(); pollPlayer(); if (settings.source === "queue") scheduleQueueRefresh(200); }
+    },
+  };
+  // Now-playing comes straight from Windows' media session, so song changes show up instantly.
+  let mediaKey = "";
+  window.wallpaperRegisterMediaStatusListener?.((e) => {
+    mediaOn = !!e?.enabled;
+    if (wallCfg.started) startPolling();
+  });
+  window.wallpaperRegisterMediaPropertiesListener?.((e) => {
+    const key = (e?.title || "") + "|" + (e?.artist || "");
+    if (key !== mediaKey) { mediaKey = key; burstPoll(); }
+  });
+  window.wallpaperRegisterMediaPlaybackListener?.(() => burstPoll());
+  window.wallpaperRegisterMediaTimelineListener?.((e) => {
+    // Keep the progress line in step, but only when it's clearly the same Spotify track.
+    if (ps?.item && e?.duration && Math.abs(e.duration * 1000 - (ps.item.duration_ms || 0)) < 2500) {
+      ps.progress_ms = e.position * 1000;
+      psAt = performance.now();
+    }
+  });
+  // If Wallpaper Engine never hands us a code, explain what to do.
+  setTimeout(() => { if (!wallCfg.started && !wallCfg.code) showGate("wall", "Almost there."); }, 2500);
+}
 
 if (window.__COVAFLOW_TEST__) window.__cf = { get list() { return list; }, geometry };
 })();

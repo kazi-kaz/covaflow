@@ -27,3 +27,23 @@ Cover Flow for your Spotify library, as a home-screen web app. Browse your saved
 - Spotify only lets developer apps read the songs in **playlists you made** (or collaborative ones). For other playlists, Play and Shuffle still work, but the flip side can't list the songs.
 - Spotify's queue API returns about 20 upcoming tracks.
 - If Spotify has been idle for a while, iOS may unload it. CovaFlow will ask you to open Spotify and play something, then it can take over again.
+
+## Wallpaper Engine (Windows)
+
+The `wallpaper/` folder is the same app set up as a Wallpaper Engine web wallpaper, for the PC that Spotify plays on.
+
+1. **Get a pairing code**: on that PC, open `https://kazi-kaz.github.io/covaflow/?wallpaper` in your browser, log in with Spotify, and copy the code it shows. The wallpaper gets its own login, so your phone's login isn't affected.
+2. **Install the wallpaper**: copy the `wallpaper` folder to `…\steamapps\common\wallpaper_engine\projects\myprojects\covaflow`, then restart Wallpaper Engine. CovaFlow appears in your installed wallpapers.
+3. **Paste the code**: select CovaFlow in Wallpaper Engine and paste the code into **Spotify pairing code** on the right.
+4. Make sure **Media integration** is on in Wallpaper Engine's settings (General tab). That's how it knows instantly when the song changes, without constantly asking Spotify.
+
+How it behaves as a wallpaper:
+
+- Controls play on the Spotify desktop app on the same PC
+- Now playing comes from Windows, so song changes show up instantly; it only checks in with Spotify when something changes (plus every 30 seconds)
+- It stops completely while a game or fullscreen app covers the desktop
+- Leave it alone for about 45 seconds and it flips back and glides to whatever's playing (turn off with *Drift back to what's playing when idle*)
+- Click and drag on an empty bit of desktop to browse; hiding desktop icons (Wallpaper Engine has a hotkey for this) makes it easier
+- Settings: start view (Queue / Albums / Playlists), hide the tabs and player bar for a clean look, reflections on/off
+
+After changing `index.html`, run `python3 tools/build-wallpaper.py` to refresh `wallpaper/`.
