@@ -295,7 +295,7 @@
     }
     // Spotify only remembers ~20 previous songs. When the album/playlist can be read (any playlist,
     // including radios, from inside the desktop app), show everything before this song in its order.
-    const earlier = c ? await contextBefore(c.uri) : [];
+    const earlier = c ? await contextBefore(c, cur, prev) : [];
     if (earlier.length) out.splice(0, out.findIndex((x) => x.offset >= 0), ...earlier);
     out.forEach((x, i) => (x.order = i));
     return out;
@@ -321,21 +321,56 @@
       return [];
     }
   }
-  async function contextBefore(curUri) {
+  const providerOf = (t) => t?.provider || t?.contextTrack?.provider || "";
+  // Where a song sits in the playlist: by its playlist entry (uid) when Spotify gives one, so a
+  // song that's in the playlist twice is found in the right spot; otherwise by the song itself.
+  function indexIn(tracks, uri, uid) {
+    if (uid) {
+      const j = tracks.findIndex((t) => t.uid && t.uid === uid);
+      if (j >= 0) return j;
+    }
+    return tracks.findIndex((t) => sameUri(t.uri, uri));
+  }
+  async function contextBefore(c, cur, prev) {
     const d = S.Player.data || {};
     const ctx = d.context?.uri || d.context_uri || "";
-    if (!ctx || !curUri) return [];
+    if (!ctx || !c?.uri) return [];
     const tracks = await contextTracks(ctx);
-    const at = tracks.findIndex((t) => sameUri(t.uri, curUri));
-    if (at <= 0) return [];
+    if (!tracks.length) return [];
+    // Songs you queued that already played since the last playlist song.
+    let k = prev.length - 1;
+    const queuedPlayed = [];
+    while (k >= 0 && providerOf(prev[k]) === "queue") queuedPlayed.unshift(prev[k--]);
+    const curQueued = providerOf(cur) === "queue" || c.queued ||
+      (providerOf(d.item) === "queue" && sameUri(d.item?.uri, c.uri));
+    let at;
+    if (curQueued) {
+      // A queued song is playing: the playlist is still where it left off (the last song that
+      // played from it), even if this same song also appears somewhere else in the playlist.
+      const last = prev[k]?.contextTrack || prev[k];
+      if (!last?.uri) return [];
+      const j = indexIn(tracks, last.uri, last.uid);
+      if (j < 0) return [];
+      at = j + 1;
+    } else {
+      at = indexIn(tracks, c.uri, c.uid);
+      if (at < 0) return [];
+    }
     const kind = typeOf(ctx) || "Liked Songs";
     const start = Math.max(0, at - CONTEXT_BEFORE);
     const albumImg = kind === "album" ? nowPlaying().img : null;
-    return tracks.slice(start, at).map((t, i, arr) => withKeys({
-      uri: t.uri, uid: t.uid, offset: i - arr.length, ctx, index: start + i, ctxLabel: kind,
+    const out = tracks.slice(start, at).map((t, i) => withKeys({
+      uri: t.uri, uid: t.uid, ctx, index: start + i, ctxLabel: kind,
       name: t.name, sub: t.artist, img: t.img || albumImg, album: t.album || (kind === "album" ? ctx : ""),
       albumName: t.albumName || "", year: "",
     }));
+    for (const t of queuedPlayed) {
+      const x = queueTrackFrom(t, 0);
+      if (x) out.push(x);
+    }
+    if (!out.length) return [];
+    out.forEach((x, i) => (x.offset = i - out.length));
+    return out;
   }
 
   const cache = {};
