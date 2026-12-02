@@ -1999,9 +1999,16 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 
   const EASE = "cubic-bezier(.2,.8,.2,1)";
   const CSS_TEXT = `
-#lcf-root{--lcf-size:360px;--lcf-cy:40vh;--lcf-dim:rgba(255,255,255,.5);--lcf-faint:rgba(255,255,255,.32);
-  position:fixed;inset:0;z-index:2147483000;display:none;opacity:0;transition:opacity .3s ease;color:#fff;background:#050507;
-  overflow:hidden;user-select:none;font-family:var(--font-family,SpotifyMixUI,CircularSp,"Helvetica Neue",system-ui,sans-serif);
+#lcf-root{--lcf-size:360px;--lcf-cy:40vh;
+  /* colours: a theme can set the --lcf-theme-* variables on the page; these are the defaults */
+  --lcf-base:var(--lcf-theme-base,#050507);--lcf-text:var(--lcf-theme-text,#fff);
+  --lcf-dim:var(--lcf-theme-dim,rgba(255,255,255,.5));--lcf-faint:var(--lcf-theme-faint,rgba(255,255,255,.32));
+  --lcf-accent:var(--lcf-theme-accent,#fff);--lcf-on-accent:var(--lcf-theme-on-accent,#000);--lcf-accent-hover:var(--lcf-theme-accent-hover,#e6e6e6);
+  --lcf-shade-rgb:var(--lcf-theme-shade-rgb,0,0,0);--lcf-panel-a:var(--lcf-theme-panel-a,#18181c);--lcf-panel-b:var(--lcf-theme-panel-b,#0c0c0f);
+  --lcf-toast:var(--lcf-theme-toast,rgba(20,20,24,.95));--lcf-progress:var(--lcf-theme-progress,rgba(255,255,255,.75));
+
+  position:fixed;inset:0;z-index:2147483000;display:none;opacity:0;transition:opacity .3s ease;color:var(--lcf-text);background:var(--lcf-base);
+  overflow:hidden;user-select:none;font-family:var(--lcf-theme-font,var(--font-family,SpotifyMixUI,CircularSp,"Helvetica Neue",system-ui,sans-serif));
   -webkit-font-smoothing:antialiased;-webkit-app-region:no-drag;contain:strict}
 #lcf-root.lcf-open{display:block}
 #lcf-root.lcf-visible{opacity:1}
@@ -2009,16 +2016,16 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 :where(#lcf-root) button:focus-visible{outline:1px solid rgba(255,255,255,.7);outline-offset:3px}
 
 /* backdrop */
-.lcf-bg{position:absolute;inset:0;overflow:hidden;background:#050507}
+.lcf-bg{position:absolute;inset:0;overflow:hidden;background:var(--lcf-base)}
 .lcf-bg-layer{position:absolute;inset:-12%;width:124%;height:124%;opacity:0;transition:opacity 1.2s ease}
 .lcf-bg-layer.on{opacity:1}
 .lcf-bg-tint{position:absolute;inset:0;background:
-  radial-gradient(120% 80% at 50% 36%,rgba(0,0,0,.05) 0,rgba(0,0,0,.4) 55%,rgba(0,0,0,.85) 100%),
-  linear-gradient(180deg,rgba(0,0,0,.45),transparent 20%,transparent 55%,rgba(0,0,0,.7))}
+  radial-gradient(120% 80% at 50% 36%,rgba(var(--lcf-shade-rgb),.05) 0,rgba(var(--lcf-shade-rgb),.4) 55%,rgba(var(--lcf-shade-rgb),.85) 100%),
+  linear-gradient(180deg,rgba(var(--lcf-shade-rgb),.45),transparent 20%,transparent 55%,rgba(var(--lcf-shade-rgb),.7))}
 .lcf-drag{position:absolute;top:0;left:0;right:0;height:30px;-webkit-app-region:drag;z-index:1}
 
 .lcf-toast{position:absolute;left:50%;bottom:92px;z-index:30;max-width:70vw;padding:10px 16px;border-radius:8px;font-size:13px;
-  background:rgba(20,20,24,.95);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5);color:#fff;white-space:nowrap;
+  background:var(--lcf-toast);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.5);color:var(--lcf-text);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translate(-50%,8px);transition:opacity .2s,transform .3s;pointer-events:none}
 .lcf-toast.show{opacity:1;transform:translate(-50%,0)}
 .lcf-toast.lcf-toast-err{box-shadow:0 0 0 1px rgba(255,90,90,.5),0 10px 30px rgba(0,0,0,.5)}
@@ -2053,7 +2060,7 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
   transform:translateZ(1px);-webkit-backface-visibility:hidden;backface-visibility:hidden;will-change:transform;
   padding:5px;box-sizing:border-box;border-radius:3px;background:rgba(0,0,0,.6)}
 .lcf-card.lcf-playing .lcf-badge{display:flex}
-.lcf-badge i,.lcf-row-eq b{display:block;flex:1;height:100%;background:#fff;transform-origin:bottom;animation:lcf-eq .9s ease-in-out infinite}
+.lcf-badge i,.lcf-row-eq b{display:block;flex:1;height:100%;background:var(--lcf-text);transform-origin:bottom;animation:lcf-eq .9s ease-in-out infinite}
 .lcf-badge i:nth-child(2),.lcf-row-eq b:nth-child(2){animation-delay:-.35s}
 .lcf-badge i:nth-child(3),.lcf-row-eq b:nth-child(3){animation-delay:-.65s}
 #lcf-root.lcf-paused .lcf-badge i,.lcf-row-paused .lcf-row-eq b{animation-play-state:paused}
@@ -2063,7 +2070,7 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-back{position:absolute;left:50%;top:50%;width:var(--lcf-back-w);height:var(--lcf-back-h);
   margin:calc(var(--lcf-back-h) / -2) 0 0 calc(var(--lcf-back-w) / -2);transform:rotateY(180deg);backface-visibility:hidden;
   display:flex;flex-direction:column;box-sizing:border-box;border-radius:4px;overflow:hidden;cursor:default;
-  background:linear-gradient(180deg,#18181c,#0c0c0f);
+  background:linear-gradient(180deg,var(--lcf-panel-a),var(--lcf-panel-b));
   box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.7)}
 .lcf-back-head{display:flex;align-items:center;gap:16px;padding:20px 18px 0 20px}
 .lcf-back-art{flex:none;width:64px;height:64px;border-radius:2px;overflow:hidden;background:#222;box-shadow:0 4px 14px rgba(0,0,0,.5)}
@@ -2074,10 +2081,10 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-back-sub{margin-top:3px;font-size:13px;color:var(--lcf-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcf-back-btns{display:flex;align-items:center;gap:10px;padding:16px 20px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
 .lcf-btn{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:15px;font-size:12px;
-  font-weight:600;letter-spacing:.04em;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:background .15s,box-shadow .15s}
+  font-weight:600;letter-spacing:.04em;color:var(--lcf-text);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);transition:background .15s,box-shadow .15s}
 .lcf-btn:hover{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
-.lcf-btn-solid{background:#fff;color:#000;box-shadow:none}
-.lcf-btn-solid:hover{background:#e6e6e6;box-shadow:none}
+.lcf-btn-solid{background:var(--lcf-accent);color:var(--lcf-on-accent);box-shadow:none}
+.lcf-btn-solid:hover{background:var(--lcf-accent-hover);box-shadow:none}
 .lcf-back-stats{margin-left:auto;font-size:12px;color:var(--lcf-faint);font-variant-numeric:tabular-nums}
 .lcf-back-list{flex:1;overflow-y:auto;padding:6px 8px 10px;overscroll-behavior:contain}
 .lcf-back-list::-webkit-scrollbar{width:8px}
@@ -2092,12 +2099,12 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-row-n em{font-style:normal}
 .lcf-row-n svg,.lcf-row-eq{display:none}
 .lcf-row:hover .lcf-row-n em,.lcf-row-sel .lcf-row-n em{display:none}
-.lcf-row:hover .lcf-row-n svg,.lcf-row-sel .lcf-row-n svg{display:block;color:#fff}
+.lcf-row:hover .lcf-row-n svg,.lcf-row-sel .lcf-row-n svg{display:block;color:var(--lcf-text)}
 .lcf-row-eq{gap:2px;align-items:flex-end;width:12px;height:12px}
 .lcf-row-cur .lcf-row-n em{display:none}
 .lcf-row-cur .lcf-row-eq{display:flex}
 .lcf-row-cur:hover .lcf-row-eq,.lcf-row-cur.lcf-row-sel .lcf-row-eq{display:none}
-.lcf-row-cur{color:#fff}
+.lcf-row-cur{color:var(--lcf-text)}
 .lcf-row-cur .lcf-row-name{font-weight:600}
 .lcf-row-t{min-width:0;display:flex;flex-direction:column}
 .lcf-row-name{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2113,17 +2120,17 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 .lcf-tabs button{padding:9px 0;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;
   color:var(--lcf-faint);transition:color .2s}
 .lcf-tabs button:hover{color:rgba(255,255,255,.75)}
-.lcf-tabs button.on{color:#fff}
-.lcf-tab-line{position:absolute;bottom:3px;left:0;width:0;height:1px;background:#fff;
+.lcf-tabs button.on{color:var(--lcf-text)}
+.lcf-tab-line{position:absolute;bottom:3px;left:0;width:0;height:1px;background:var(--lcf-accent);
   transition:left .45s ${EASE},width .45s ${EASE}}
 .lcf-sep{width:1px;height:12px;background:rgba(255,255,255,.16)}
 #lcf-root.lcf-q .lcf-sort-only,#lcf-root.lcf-q .lcf-coll-only{display:none}
 .lcf-text-btn{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.16em;
   text-transform:uppercase;color:var(--lcf-dim);transition:color .2s}
-.lcf-text-btn b{font-weight:600;color:#fff;margin-left:2px}
-.lcf-text-btn:hover{color:#fff}
+.lcf-text-btn b{font-weight:600;color:var(--lcf-text);margin-left:2px}
+.lcf-text-btn:hover{color:var(--lcf-text)}
 .lcf-ib{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;color:var(--lcf-dim);transition:color .15s,background .15s}
-.lcf-ib:hover{color:#fff;background:rgba(255,255,255,.08)}
+.lcf-ib:hover{color:var(--lcf-text);background:rgba(255,255,255,.08)}
 
 /* title under the cover */
 .lcf-info{position:absolute;left:50%;top:calc(var(--lcf-cy) + var(--lcf-size) / 2 + 30px);z-index:5;width:min(620px,88vw);
@@ -2136,11 +2143,11 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 
 .lcf-top-left{position:absolute;right:100%;top:0;bottom:0;display:flex;align-items:center;margin-right:22px;white-space:nowrap}
 .lcf-count{font-size:11px;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--lcf-faint);transition:color .2s}
-.lcf-count:hover{color:#fff}
+.lcf-count:hover{color:var(--lcf-text)}
 
 /* now playing strip */
 .lcf-player{position:absolute;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
-  align-items:center;height:68px;padding:0 22px;background:linear-gradient(to top,rgba(0,0,0,.55),rgba(0,0,0,.3) 55%,rgba(0,0,0,0));transition:transform .5s ${EASE}}
+  align-items:center;height:68px;padding:0 22px;background:linear-gradient(to top,rgba(var(--lcf-shade-rgb),.55),rgba(var(--lcf-shade-rgb),.3) 55%,rgba(var(--lcf-shade-rgb),0));transition:transform .5s ${EASE}}
 #lcf-root:not(.lcf-visible) .lcf-player{transform:translateY(100%)}
 
 /* songs added to the queue drop in */
@@ -2165,23 +2172,23 @@ body.lcf-is-open > *:not(#lcf-host):not(script):not(style):not(link){visibility:
 #lcf-root.lcf-ambient .lcf-actions,#lcf-root.lcf-ambient .lcf-hint,#lcf-root.lcf-ambient .lcf-jump{opacity:0;pointer-events:none}
 
 #lcf-root.lcf-ambient .lcf-card.lcf-center{will-change:auto}
-.lcf-ib.lcf-on{color:#fff}
+.lcf-ib.lcf-on{color:var(--lcf-text)}
 .lcf-mp-bar{position:absolute;left:0;right:0;top:-6px;height:13px;cursor:pointer}
 .lcf-mp-bar::before{content:"";position:absolute;left:0;right:0;top:6px;height:1px;background:rgba(255,255,255,.06)}
-.lcf-mp-fill{position:absolute;left:0;top:6px;width:0;height:1px;background:rgba(255,255,255,.75);transition:height .15s,top .15s}
+.lcf-mp-fill{position:absolute;left:0;top:6px;width:0;height:1px;background:var(--lcf-progress);transition:height .15s,top .15s}
 .lcf-mp-bar:hover .lcf-mp-fill{top:5px;height:3px}
 .lcf-mp-left{display:flex;align-items:center;gap:12px;min-width:0}
 .lcf-mp-art{flex:none;width:40px;height:40px;border-radius:2px;object-fit:cover;background:rgba(255,255,255,.06)}
 .lcf-mp-text{min-width:0}
 .lcf-mp-like{flex:none;width:32px;height:32px;margin-left:-2px}
-.lcf-mp-like.lcf-on{color:#fff}
+.lcf-mp-like.lcf-on{color:var(--lcf-accent)}
 .lcf-mp-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcf-mp-artist{margin-top:2px;font-size:12px;color:var(--lcf-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcf-mp-ctrl{display:flex;align-items:center;gap:14px}
 .lcf-mp-ctrl .lcf-ib{color:rgba(255,255,255,.75)}
-.lcf-mp-ctrl .lcf-ib:hover{color:#fff;background:none}
-.lcf-mp-ctrl .lcf-mp-play{width:34px;height:34px;color:#000;background:#fff}
-.lcf-mp-ctrl .lcf-mp-play:hover{color:#000;background:#fff;transform:scale(1.06)}
+.lcf-mp-ctrl .lcf-ib:hover{color:var(--lcf-text);background:none}
+.lcf-mp-ctrl .lcf-mp-play{width:34px;height:34px;color:var(--lcf-on-accent);background:var(--lcf-accent)}
+.lcf-mp-ctrl .lcf-mp-play:hover{color:var(--lcf-on-accent);background:var(--lcf-accent-hover);transform:scale(1.06)}
 .lcf-mp-right{justify-self:end;display:flex;gap:6px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--lcf-faint)}
 
 /* status, hint, type-ahead */
